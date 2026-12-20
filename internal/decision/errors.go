@@ -6,26 +6,26 @@ import (
 	"time"
 )
 
-// Class clasifica un error por lo que hay que hacer con él, no por el proveedor.
+// Class classifies an error by what to do about it, not by provider.
 type Class string
 
 const (
-	ClassInvalid      Class = "invalid"       // petición mal formada: ni reintenta ni cambia de modelo
-	ClassAuth         Class = "auth"          // clave ausente o rechazada: error de configuración
-	ClassSafety       Class = "safety"        // bloqueo de seguridad (Google): no reintenta
-	ClassContext      Class = "context"       // no cabe: pasa al siguiente modelo
-	ClassModelMissing Class = "model_missing" // p. ej. 404 de Ollama sin el modelo: siguiente modelo
-	ClassRateLimit    Class = "rate_limit"    // 429: reintenta y después siguiente
-	ClassOverloaded   Class = "overloaded"    // 529/5xx: reintenta y después siguiente
-	ClassNetwork      Class = "network"       // timeout, conexión rechazada: reintenta y después siguiente
+	ClassInvalid      Class = "invalid"       // malformed request: no retry, no model switch
+	ClassAuth         Class = "auth"          // missing or rejected key: configuration error
+	ClassSafety       Class = "safety"        // safety block (Google): no retry
+	ClassContext      Class = "context"       // does not fit: next model
+	ClassModelMissing Class = "model_missing" // e.g. Ollama 404 for a model not pulled: next model
+	ClassRateLimit    Class = "rate_limit"    // 429: retry, then next model
+	ClassOverloaded   Class = "overloaded"    // 529/5xx: retry, then next model
+	ClassNetwork      Class = "network"       // timeout, connection refused: retry, then next model
 )
 
-// Error es el error que devuelven los adaptadores.
+// Error is the error returned by adapters.
 type Error struct {
 	Class      Class
-	Status     int           // estado HTTP, si lo hubo
-	Code       string        // código del cuerpo, si lo hubo
-	RetryAfter time.Duration // cabecera retry-after, si la hubo
+	Status     int           // HTTP status, if any
+	Code       string        // error code from the body, if any
+	RetryAfter time.Duration // retry-after header, if any
 	Err        error
 }
 
@@ -45,7 +45,7 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
-// ClassOf devuelve la clase de un error; un error sin clasificar cuenta como network.
+// ClassOf returns an error's class; an unclassified error counts as network.
 func ClassOf(err error) Class {
 	var de *Error
 	if errors.As(err, &de) {
@@ -54,15 +54,15 @@ func ClassOf(err error) Class {
 	return ClassNetwork
 }
 
-// retryable: se reintenta en el mismo modelo.
+// retryable: retried on the same model.
 func (c Class) retryable() bool {
 	return c == ClassRateLimit || c == ClassOverloaded || c == ClassNetwork
 }
 
-// fallsThrough: agotado o imposible en este modelo, se prueba el siguiente.
+// fallsThrough: exhausted or impossible on this model, try the next one.
 func (c Class) fallsThrough() bool {
 	return c.retryable() || c == ClassContext || c == ClassModelMissing
 }
 
-// ErrAllFailed se devuelve cuando ningún modelo de la lista respondió.
-var ErrAllFailed = errors.New("decision: ningún modelo de la lista respondió")
+// ErrAllFailed is returned when no model in the list answered.
+var ErrAllFailed = errors.New("decision: no model in the list answered")

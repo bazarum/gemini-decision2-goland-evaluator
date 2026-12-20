@@ -10,10 +10,10 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// Evaluation describe una ejecución: qué dataset, contra qué modelos o listas y cómo puntuar.
+// Evaluation describes a run: which dataset, against which models or lists, and how to score.
 type Evaluation struct {
 	Run     Run      `toml:"run"`
-	Targets []string `toml:"targets"` // modelos o listas de decisions.toml
+	Targets []string `toml:"targets"` // models or lists from decisions.toml
 	Scoring Scoring  `toml:"scoring"`
 }
 
@@ -22,12 +22,12 @@ type Run struct {
 	Dataset     string `toml:"dataset"`
 	OutputDir   string `toml:"output_dir"`
 	Concurrency int    `toml:"concurrency"`
-	Timeout     string `toml:"timeout"` // tope por ítem, fallback incluido
+	Timeout     string `toml:"timeout"` // cap per item, fallback included
 }
 
 type Scoring struct {
-	Thresholds     []float64 `toml:"thresholds"`      // umbrales de confianza para la curva de acierto
-	ScoreTolerance float64   `toml:"score_tolerance"` // score: acierto si |valor - esperado| <= tolerancia
+	Thresholds     []float64 `toml:"thresholds"`      // confidence thresholds for the accuracy curve
+	ScoreTolerance float64   `toml:"score_tolerance"` // score: correct if |value - expected| <= tolerance
 }
 
 func LoadEvaluation(path string, d *Decisions) (*Evaluation, error) {
@@ -41,16 +41,16 @@ func LoadEvaluation(path string, d *Decisions) (*Evaluation, error) {
 	}
 	var errs []error
 	if e.Run.Name == "" || e.Run.Dataset == "" {
-		errs = append(errs, errors.New("run.name y run.dataset son obligatorios"))
+		errs = append(errs, errors.New("run.name and run.dataset are required"))
 	}
 	if e.Run.Concurrency < 1 {
-		errs = append(errs, errors.New("run.concurrency debe ser >= 1"))
+		errs = append(errs, errors.New("run.concurrency must be >= 1"))
 	}
 	if _, err := time.ParseDuration(e.Run.Timeout); err != nil {
 		errs = append(errs, fmt.Errorf("run.timeout: %w", err))
 	}
 	if len(e.Targets) == 0 {
-		errs = append(errs, errors.New("targets vacío"))
+		errs = append(errs, errors.New("targets is empty"))
 	}
 	for _, t := range e.Targets {
 		if _, err := d.Resolve(t); err != nil {
@@ -59,7 +59,7 @@ func LoadEvaluation(path string, d *Decisions) (*Evaluation, error) {
 	}
 	for _, th := range e.Scoring.Thresholds {
 		if th < 0 || th > 1 {
-			errs = append(errs, fmt.Errorf("scoring.thresholds: %v fuera de 0..1", th))
+			errs = append(errs, fmt.Errorf("scoring.thresholds: %v outside 0..1", th))
 		}
 	}
 	if err := errors.Join(errs...); err != nil {

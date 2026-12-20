@@ -1,2 +1,2 @@
-// Package runner ejecuta el dataset contra los modelos configurados.
+// Package runner runs the dataset against the configured models.
 package runner

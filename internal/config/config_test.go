@@ -11,7 +11,7 @@ const base = `
 [providers.cloud]
 api = "typesafe-systemone"
 base_url = "https://example.invalid/v1"
-api_key_env = "TEST_DECISION_KEY_NO_EXISTE"
+api_key_env = "TEST_DECISION_KEY_DOES_NOT_EXIST"
 [providers.local]
 api = "typesafe-systemone"
 base_url = "http://localhost:11434/v1"
@@ -35,7 +35,7 @@ func load(t *testing.T, extra string) (*Decisions, error) {
 
 func TestMixedListNeedsAllowCloud(t *testing.T) {
 	if _, err := load(t, "[fallback.mix]\nmodels = [\"nimble\", \"jev\"]\n"); err == nil || !strings.Contains(err.Error(), "allow_cloud") {
-		t.Fatalf("esperaba rechazo por allow_cloud, obtuve %v", err)
+		t.Fatalf("want allow_cloud rejection, got %v", err)
 	}
 	if _, err := load(t, "[fallback.mix]\nmodels = [\"nimble\", \"jev\"]\nallow_cloud = true\n"); err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestMixedListNeedsAllowCloud(t *testing.T) {
 
 func TestLocalOnlyRejectsCloud(t *testing.T) {
 	if _, err := load(t, "[fallback.priv]\nmodels = [\"nimble\", \"jev\"]\nlocal_only = true\n"); err == nil {
-		t.Fatal("esperaba rechazo de local_only con nube")
+		t.Fatal("want rejection of local_only with a cloud model")
 	}
 }
 
@@ -58,7 +58,7 @@ func TestResolveDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if r[0].Retries != 1 || r[0].Timeout.Seconds() != 60 {
-		t.Fatalf("defaults locales incorrectos: %+v", r[0])
+		t.Fatalf("wrong local defaults: %+v", r[0])
 	}
 }
 
@@ -68,7 +68,7 @@ func TestAPIKeyErrorNamesVariable(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = d.Providers["cloud"].APIKey()
-	if err == nil || !strings.Contains(err.Error(), "TEST_DECISION_KEY_NO_EXISTE") {
-		t.Fatalf("el error debe nombrar la variable: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "TEST_DECISION_KEY_DOES_NOT_EXIST") {
+		t.Fatalf("the error must name the variable: %v", err)
 	}
 }

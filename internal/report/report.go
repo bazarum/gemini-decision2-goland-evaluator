@@ -1,2 +1,2 @@
-// Package report calcula métricas y genera la comparativa entre modelos.
+// Package report computes metrics and builds the comparison between models.
 package report

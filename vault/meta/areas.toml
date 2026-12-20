@@ -1,4 +1,4 @@
-# Mapa de rutas del repositorio a áreas del vault (lo consulta `maestro vault-registro`).
+# Map of repository paths to vault areas (read by `maestro vault-registro`).
 [areas]
 conocimiento = ["cmd/", "internal/", "vault/conocimiento/"]
 spec = ["CLAUDE.md", "README.md", "go.mod", "go.sum", "configs/", "datasets/", "vault/spec/"]
