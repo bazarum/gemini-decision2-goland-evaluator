@@ -197,19 +197,25 @@ Ollama's System One handler emits a top-level string `error`. This HTTP
 ```
 
 Google Decisions returns an HTTP 400 body with string `error.code` and
-`error.message` when input is blocked. The guide also documents HTTP 400
-for limits and key validation. Inspect the message for an explicit context
-or API-key failure when the code is generic.
-[Gemini Decisions errors and limits](https://aistudio.google.com/docs/decisions-api#request).
+`error.message` when input is blocked. The `safety` example below uses a
+synthetic message for fixtures.
+[Published `/decisions` safety response body](api-responses.md#errores-de-google).
 
 ```json
 {"error":{"code":"safety","message":"The safety filter blocked the request."}}
 ```
 
+The Decisions guide also documents HTTP 400 for request limits and validation
+of question and option keys. Inspect the message for an explicit context
+or API-key failure when the code is generic.
+[Decisions request limits](https://aistudio.google.com/docs/decisions-api#limits).
+
 The evaluator gives specific body signals precedence over HTTP status.
-The table uses [internal error classes](../../internal/decision/errors.go)
-and includes codes from Google's API-wide reference.
-[Gemini API errors](https://aistudio.google.com/docs/api-errors),
+The table maps those signals to [internal error classes](../../internal/decision/errors.go).
+Google's general error reference documents the Interactions API. The evaluator
+uses its codes in the table as classification signals when they appear in a
+Decisions response. The published Interactions body examples apply to that API.
+[Interactions API errors](https://aistudio.google.com/docs/api-errors),
 [Gemini retry guidance](https://aistudio.google.com/docs/troubleshooting#retry-strategy),
 [TypeSafe request errors](https://docs.typesafe.ai/api/errors),
 [TypeSafe billing errors](https://help.typesafe.ai/articles/5187202169-how-much-does-jev-cost),
