@@ -75,6 +75,21 @@ matching areas for each overlap. It also checks `results/muestra.json` even
 when the file is absent. Verification passes when every tracked path matches
 exactly one area and the sample matches zero areas.
 
+## Verification at `a8313f2` (2026-12-20)
+
+The task 17 judge approved the assignments in `vault/meta/areas.toml:2–8`
+at `a8313f2` as conforming to the audited mapping. The judge's check exited
+with code 0 and printed `Mapa de áreas verificado`. See the verdict in
+`plan/aaaaa-evaluador-pregunta-a-modelos-de-de/17.md:40–42`.
+
+The global coverage check (`scripts/verify-vault-areas.go:52–95` at `a8313f2`)
+exited with code 1. It found six unmapped tracked files under `scripts/`,
+zero overlaps, and zero matches for `results/muestra.json`. The six paths
+are the files added since `9c7f094`, listed by
+`git diff --name-only 9c7f094 a8313f2 -- scripts/`.
+
+Recheck the tracked inventory and its coverage whenever the revision changes.
+
 ## Tareas que la consumen
 
 - [Task 17](../planes/aaaaa-evaluador-pregunta-a-modelos-de-de/stream-1/17.md)
