@@ -65,10 +65,18 @@ fallback attempts (default `2m`).
 
 - `answers.jsonl` stores one line per item × target with the normalized answer,
   its distribution and confidence, whether it was correct, the model that
-  answered, and the attempt trace. It identifies the item by ID and omits the
-  context sent to the model.
+  answered, and the attempt trace. It identifies the item by ID, for example
+  `item-01`.
 - `summary.json` contains metrics per target and per tag.
 - `report.md` presents metrics in Markdown tables for comparison.
+
+Run outputs omit the context sent to the model and all API key values. Logs
+and error messages also omit API key values.
+
+If a required API key is unavailable because the environment variable named
+by `api_key_env` is unset or empty, `run` fails with exit code `5`. The error
+identifies the variable by name, for example
+`missing environment variable GEMINI_API_KEY`.
 
 | Exit code | Meaning |
 |---|---|
