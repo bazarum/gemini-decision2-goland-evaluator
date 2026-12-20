@@ -3,8 +3,8 @@ name: decision-apis
 description: Consult this reference when adapting decision requests, classifying provider errors, or writing HTTP fixtures.
 metadata:
   tipo: decision
-commit: 5fede68
-last_sync: 2026-12-20T15:47:46Z
+commit: 3f45fcc
+last_sync: 2026-12-20T17:11:20Z
 ---
 
 ## Pregunta investigada
@@ -148,6 +148,22 @@ alias `jev`, and the response fixture returns `jev-1.14.0` to verify that
   "usage": {"input_tokens": 380, "output_tokens": 3}
 }
 ```
+
+The local `TestGoogleContract` at `3f45fcc` compares the decoded request
+JSON with the decoded fixture, allowing differences in object property
+order and insignificant whitespace. The deliberately nonalphabetical IDs
+`z`, `a`, and `m` map by input position to `q0`, `q1`, and `q2`,
+respectively. The request check verifies those positional keys, and the
+answer checks verify that normalization restores each original ID with its
+corresponding answer. The success fixture uses 3 synthetic output tokens
+to catch a dropped output counter. It omits the model version, so the test
+expects an empty `ProviderModel`. With the HTTP 400 fixture, the test
+expects a `*decision.Error` of class `safety` and zero normalized answers,
+following the safety mapping below.
+[Google contract test](../../internal/decision/google_test.go),
+[request fixture](../../internal/decision/testdata/google_request.json),
+[success fixture](../../internal/decision/testdata/google_response.json),
+[safety fixture](../../internal/decision/testdata/google_safety.json).
 
 **Google request**
 
