@@ -20,11 +20,16 @@ from the repository root. Verify that it returns the intended document from
 the vault snapshot. To inspect the indexed metadata, find the same path in
 `concilio vault jerarquia` and check its name and type.
 
-For that file, check that the body is nonempty and that the frontmatter has a
-kebab-case `name`, a one-line `description`, and an allowed `metadata.tipo`.
-Check the entry's own requirements, such as required headings and valid JSON
-when it includes examples. Report the file and the checks performed. A
-single-entry result covers only the named document and the checks listed.
+From the repository root, pass the local Markdown path for that entry to the
+validator. For example, to check this entry, run the following command.
+
+```sh
+python3 scripts/verify-vault-entry.py vault/conocimiento/vault-validation-without-ralphvault-config.md
+```
+
+Check the entry's own requirements separately, such as required headings and
+which cases its examples must cover. Report the file and the checks performed.
+A single-entry result covers only the named document and the checks listed.
 
 The area audit records a successful indexed read and its entry-specific
 checks in `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/01.md:44`.
