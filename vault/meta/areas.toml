@@ -1,0 +1,5 @@
+# Mapa de rutas del repositorio a áreas del vault (lo consulta `maestro vault-registro`).
+[areas]
+conocimiento = ["cmd/", "internal/", "vault/conocimiento/"]
+spec = ["CLAUDE.md", "README.md", "go.mod", "go.sum", "configs/", "datasets/", "vault/spec/"]
+interfaces = ["cmd/", "vault/interfaces/"]

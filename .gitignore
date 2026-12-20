@@ -1,0 +1,8 @@
+results/*
+!results/.gitkeep
+/evaluator
+.env
+/plan/
+.ralph/*
+!.ralph/agents.toml
+/vault/.meta/

@@ -1,0 +1,71 @@
+# Catálogo de modelos de decisión: proveedores (cómo se habla con cada API),
+# modelos (qué se usa) y listas de fallback (orden de preferencia).
+# Las claves NUNCA van aquí: solo el nombre de la variable de entorno.
+
+# --- Proveedores -------------------------------------------------------------
+
+# TypeSafe System One (Jev). Auth: Authorization: Bearer <clave>
+[providers.typesafe]
+api = "typesafe-systemone"
+base_url = "https://api.typesafe.ai/v1"
+api_key_env = "TYPESAFE_API_KEY"
+timeout = "30s"
+retries = 3
+
+# Google Decisions API (Gemini Decision 2). Auth: x-goog-api-key: <clave>
+[providers.google]
+api = "google-decisions"
+base_url = "https://generativelanguage.googleapis.com/v1beta"
+api_key_env = "GEMINI_API_KEY"
+timeout = "30s"
+retries = 3
+
+# Ollama local (>= 0.35): misma API que TypeSafe en /v1/systemone, sin clave.
+# La app no arranca Ollama: `ollama serve` y `ollama pull nimble:9b-q4_K_M` los hace el operador.
+[providers.ollama-local]
+api = "typesafe-systemone"
+base_url = "http://localhost:11434/v1"
+local = true
+timeout = "60s"
+retries = 1
+
+# --- Modelos -----------------------------------------------------------------
+# Fija la versión: los umbrales de confianza dependen del modelo.
+# Precios en € por millón de tokens. Los de nube son orientativos: revísalos.
+
+[models.jev]
+provider = "typesafe"
+model = "jev-1.14.0"
+price_input_eur = 0.04     # ~0,042 $/M; la salida es gratis
+price_output_eur = 0.0
+
+[models.gemini-decision]
+provider = "google"
+model = "gemini-decision-2"
+max_input_tokens = 262144
+price_input_eur = 0.09     # ~0,10 $/M según terceros, sin confirmar en la doc oficial
+price_output_eur = 0.0
+
+[models.nimble]
+provider = "ollama-local"
+model = "nimble:9b-q4_K_M"
+max_input_tokens = 16384   # conservador; Ollama admite 64 KiB de texto y esquema
+
+# --- Listas de fallback --------------------------------------------------------
+# Si un modelo no puede responder (caído, saturado, no cabe, no descargado)
+# se pasa al siguiente. Si responde con poca confianza NO se pasa: eso es
+# un dato del informe, no un fallo.
+
+[fallback.nube]            # solo nube
+models = ["jev", "gemini-decision"]
+min_confidence = 0.6
+
+[fallback.privado]         # solo local: si Ollama no responde, falla; nunca sale a la nube
+models = ["nimble"]
+local_only = true
+min_confidence = 0.6
+
+[fallback.local-primero]   # local y, si no está o no cabe, la nube
+models = ["nimble", "jev", "gemini-decision"]
+allow_cloud = true         # obligatorio al mezclar local y nube
+min_confidence = 0.6
