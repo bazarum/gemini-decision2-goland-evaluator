@@ -82,6 +82,17 @@ zero provider confidence as a value. [Normalized types](../../internal/decision/
 Each block is a synthetic request or HTTP 200 body for
 `internal/decision/testdata/`. Each pair covers all three question kinds.
 
+The local `TestTypeSafeContract` at `4a3994e` compares the request body byte
+for byte against compact JSON with no trailing newline. It assigns question
+keys by input position, so internal IDs `z`, `a`, and `m` become `q0`, `q1`,
+and `q2`, respectively. The request body omits the internal IDs, and
+normalization restores them as the answer keys. The request fixture uses the
+alias `jev`, and the response fixture returns `jev-1.14.0` to verify that
+`ProviderModel` records the responding version.
+[Contract test](../../internal/decision/typesafe_test.go),
+[request fixture](../../internal/decision/testdata/typesafe_request.json),
+[response fixture](../../internal/decision/testdata/typesafe_response.json).
+
 **Jev request**
 
 ```json
