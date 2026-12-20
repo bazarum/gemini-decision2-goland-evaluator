@@ -55,15 +55,12 @@ the skeleton baseline exit codes. [CLI dispatch and configuration loading](https
 [stub](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/d04bb0f82c48f8f01c4ae4f29bb5ab2cc4e85dec/cmd/evaluator/main.go#L122-L125),
 [exit code definitions](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/d04bb0f82c48f8f01c4ae4f29bb5ab2cc4e85dec/internal/exitcode/exitcode.go#L6-L14).
 
-From the repository root, set `tmp` to a temporary directory and build with
-`go build -o "$tmp/evaluator" ./cmd/evaluator`. Invoke the resulting binary
-directly for each case, redirect stderr to `"$tmp/stderr"`, and save the
-process status with `status=$?` immediately after each invocation. The
-accepted cases were `check`, `check jev`, `check target-inexistente`, and
-`check jev nimble`, with statuses `8`, `8`, `4`, and `2` respectively. For
-each valid selection, run `grep -Fxq 'not implemented' "$tmp/stderr"` on its
-captured stderr to match the full line. Task 09 acceptance record,
-`plan/aaaaa-evaluador-pregunta-a-modelos-de-de/09.md`, lines 55–56.
+While the selection-only skeleton is in place, run
+`go run ./scripts/verify-check-skeleton.go` from the repository root to verify
+the historical behavior at `d04bb0f`. The verifier builds the evaluator and
+checks exit statuses `8`, `8`, `4`, and `2` for `check`, `check jev`,
+`check target-inexistente`, and `check jev nimble`, respectively. It also
+checks for the full `not implemented` line on stderr in the two valid cases.
 
 See [decision target wiring](decision-target-wiring.md) for adapter construction
 and credentials, and [metrics example verification](metrics-example-verification.md)
