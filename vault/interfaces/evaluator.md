@@ -4,9 +4,51 @@
 |---|---|---|---|
 | `evaluator config [-decisions F] [-eval F]` | Validates both TOML files and shows each resolved target | stdout | 0, 4 |
 | `evaluator dataset [-eval F]` | Validates the JSONL at `run.dataset` | stdout | 0, 4 |
+| `evaluator check [-decisions F] [-eval F] [target]` | Probes each selected model before `run`. Resolves an explicit target as a model or list in the `decisions.toml` catalog. With no argument, selects the names in `evaluation.toml`'s `targets` and resolves them in the same catalog. | stdout, one line per model | Future contract (`0`, `1`, `2`, `4`, `5`). Planned stub (`8` for a valid selection). |
 | `evaluator run [-decisions F] [-eval F]` | Runs the JSONL dataset against each configured target | `results/<run.name>/<YYYYMMDD-HHMMSS>/` by default | 0, 1, 4, 5 |
 
 Defaults: `-decisions configs/decisions.toml`, `-eval configs/evaluation.toml`.
+
+## `evaluator check [-decisions F] [-eval F] [target]`
+
+An explicit `target` resolves to a model or a list in the `decisions.toml`
+catalog. With no argument, `check` selects the names in `evaluation.toml`'s
+`targets` and resolves each name in that same catalog. The shipped catalog
+defines `private` as a valid explicit target. It is a `local_only` list with
+`nimble` as its sole model. The default `targets` include `nimble` and omit
+`private`.
+
+Under the future contract, `check` uses a minimal, independent `noul` probe for
+each selected model to verify that it responds before `run`. The `local_only`
+policy prevents cloud calls. Each permitted retry stays on the same model, with
+no fallback. `check` neither creates nor modifies files in `results/`.
+
+When a provider requires an API key, the adapter reads it at call time from the
+environment variable named by `api_key_env` and keeps the value secret.
+
+Stdout contains one line per model with the model's catalog key, provider and
+model identifier, the version when reported by the provider, latency, input
+and output token counts, and the outcome (`ok` or the error class). Token counts
+come from the provider's usage report when available.
+
+| Exit code | Meaning under the future contract |
+|---|---|
+| `0` | All selected models responded. |
+| `1` | At least one model failed to respond after the permitted attempts. |
+| `2` | Incorrect command usage. |
+| `4` | Invalid configuration or unknown target. |
+| `5` | Incomplete environment, for example when a variable named by `api_key_env` is missing. |
+
+The planned CLI skeleton resolves the configuration and target selection,
+then returns `8` when a valid selection reaches the stub. The current CLI
+returns `2` for `check` as an unknown command.
+
+For example, invoking `./evaluator check nimble` with the compiled binary under
+the future contract would produce this single stdout line and exit with `0`.
+
+```text
+nimble ollama-local/nimble:9b-q4_K_M ok version=nimble:9b-q4_K_M latency=860ms input_tokens=95 output_tokens=1
+```
 
 ## `evaluator run`
 
