@@ -7,29 +7,33 @@ metadata:
 
 # Validating the example dataset
 
-From the repository root, run `go run ./cmd/evaluator dataset`. The command
-loads the path selected by `[run].dataset` in `configs/evaluation.toml`.
-With the example configuration at `21bd83b`, it exits with code `0` and
-prints `datasets/example.jsonl: 12 valid items`. The loader checks item ID
+When validating the configured example dataset after changes to
+`datasets/example.jsonl` or `[run].dataset` in `configs/evaluation.toml`,
+run `python3 scripts/verify-example-dataset.py` from the repository root.
+Use it for the CLI check and item counts. It runs
+`go run ./cmd/evaluator dataset` and requires a successful exit and the
+output `datasets/example.jsonl: 12 valid items`. The loader checks item ID
 uniqueness and whether each `expected` value is allowed for its question
 kind, among other structural checks.
+[Verifier](../../scripts/verify-example-dataset.py),
 [Configuration, lines 7–9](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/21bd83b88aac60fae6810206e83b276425f0e824/configs/evaluation.toml#L7-L9),
 [CLI, lines 64–71](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/21bd83b88aac60fae6810206e83b276425f0e824/cmd/evaluator/main.go#L64-L71),
 [Loader, lines 31–105](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/21bd83b88aac60fae6810206e83b276425f0e824/internal/dataset/dataset.go#L31-L105).
 
-Review the JSONL separately. Count items by `question.kind` and count each
-tag once per item that carries it. The 12 cases include four each of `noul`,
+The verifier also requires nonempty notes, four items of each kind, and at
+least two distinct items for each allowed tag. It counts each tag once per
+item. The example dataset at `21bd83b` has four items each of `noul`,
 `choice`, and `score`. Six items carry `easy`, five carry `hard`, two carry
-`false_premise`, and two carry `wrong_expected`. Items can carry multiple
-tags. These counts match the approved review in
+`false_premise`, and two carry `wrong_expected`. These counts match the
+approved review in
 `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/11.md:44–45`.
 [Example dataset at `21bd83b`, lines 1–12](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/21bd83b88aac60fae6810206e83b276425f0e824/datasets/example.jsonl#L1-L12).
 
-For each item, answer the question from its context and compare that answer
-with `expected` and the reasoning in `note`. For `false_premise`, read the
-description of the expected choice to confirm it explicitly rejects the
-question's premise. For `wrong_expected`, confirm that the recorded value is
-valid for the kind and that the context and note support a different answer.
+For the semantic review, answer each question from its `context` and compare
+that answer with `expected` and the reasoning in `note`. For `false_premise`,
+read the description of the expected choice to confirm it explicitly rejects
+the question's premise. For `wrong_expected`, confirm that the recorded value
+is valid for the kind and that the context and note support a different answer.
 
 | Item | Kind | Tag | Recorded `expected` | What the context and note establish |
 | --- | --- | --- | --- | --- |
