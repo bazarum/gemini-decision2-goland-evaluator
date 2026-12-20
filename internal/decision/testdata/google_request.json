@@ -1,0 +1,27 @@
+{
+  "model": "gemini-decision-2",
+  "input": "I was charged twice. Please fix it this week.",
+  "questions": {
+    "q0": {
+      "type": "noul",
+      "instructions": "Did the customer request a refund?",
+      "criteria": {
+        "true_description": "Requests money back.",
+        "false_description": "Requests another correction."
+      }
+    },
+    "q1": {
+      "type": "choice",
+      "instructions": "Which team owns this?",
+      "criteria": {
+        "billing": "Payment issues.",
+        "support": "Software problems."
+      }
+    },
+    "q2": {
+      "type": "score",
+      "instructions": "When is action requested?",
+      "criteria": ["Any time", "This week", "Today"]
+    }
+  }
+}
