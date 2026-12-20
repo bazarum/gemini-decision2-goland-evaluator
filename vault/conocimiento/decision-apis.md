@@ -206,20 +206,23 @@ synthetic message for fixtures.
 ```
 
 The Decisions guide also documents HTTP 400 for request limits and validation
-of question and option keys. Inspect the message for an explicit context
-or API-key failure when the code is generic.
+of question and option keys.
 [Decisions request limits](https://aistudio.google.com/docs/decisions-api#limits).
 
-The evaluator gives specific body signals precedence over HTTP status.
+Classify a recognized body code or an explicit provider message before
+falling back to the HTTP status. When Google returns a generic code such as
+`invalid_request` or `not_found`, let a message that explicitly identifies
+the cause determine the class. A generic `not_found` requires a model-specific
+signal to yield `model_missing`.
+[Evaluator error classification at `53b2eb0`, lines 45–68](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L45-L68).
+
 The table maps those signals to [internal error classes](../../internal/decision/errors.go).
-Google's general error reference documents the Interactions API. The evaluator
-uses its codes in the table as classification signals when they appear in a
-Decisions response. The published Interactions body examples apply to that API.
-[Interactions API errors](https://aistudio.google.com/docs/api-errors),
-[Gemini retry guidance](https://aistudio.google.com/docs/troubleshooting#retry-strategy),
-[TypeSafe request errors](https://docs.typesafe.ai/api/errors),
-[TypeSafe billing errors](https://help.typesafe.ai/articles/5187202169-how-much-does-jev-cost),
-[Ollama System One handler](https://github.com/ollama/ollama/blob/v0.35.0/server/routes.go#L841-L930).
+The provider examples distinguish published response bodies from reference
+signals used for classification, including Google's Interactions codes
+when they appear in a Decisions response.
+[Jev error examples](api-responses.md#errores-de-jev),
+[Ollama error examples](api-responses.md#errores-de-ollama-local),
+[Google error examples and source distinctions](api-responses.md#errores-de-google).
 
 | Internal class | `typesafe-systemone` | `google-decisions` |
 |---|---|---|
