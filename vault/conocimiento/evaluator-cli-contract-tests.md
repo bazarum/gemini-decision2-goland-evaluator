@@ -41,6 +41,56 @@ status to the case even if it is nonzero. A code mismatch in `requireCode`
 reports the actual and expected codes along with both captured streams.
 [Build, invocation, and code assertion at `3d53319`, lines 39–110](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/contract_test.go#L39-L110).
 
+## List policy and fallback in `run`
+
+Point the local TypeSafe and cloud Google entries at separate loopback servers.
+Set `retries = 0` for both providers so each attempted model makes one request.
+Both handlers append the model name to a shared, mutex-protected request log.
+Assert the full sequence after the child exits to check counts and order together.
+[Request log and provider settings at `71e6285`, lines 148–208](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L148-L208).
+
+- `TestRunLocalOnlyExhausted` sets `local_only = true` and lists only `local`.
+  The Google entry has a working fixture and its own dummy key in the child
+  environment. The local HTTP 529 exhausts the list. The test expects exit `1`,
+  one `local` request and zero Google requests, and a single failed row in
+  `answers.jsonl` with `terminal_error_class: overloaded` and one local attempt
+  with outcome `error` and class `overloaded`.
+  [Private list assertions at `71e6285`, lines 59–80](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L59-L80),
+  [failed row assertions, lines 328–337](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L328-L337).
+- `TestRunHTTP529Fallback` sets `allow_cloud = true` and lists `local` before
+  `google`. The local server returns 529 and Google returns a valid `noul`
+  response. The test expects exit `0` and exactly one request to each server in
+  that order. The single `answers.jsonl` row names `google` as the winner with
+  `fallback: true` and records two attempts in request order, first `local`
+  with outcome `error` and class `overloaded`, then `google` with outcome
+  `answered`. In `summary.json`, `targets.mixed` must have one total item and
+  one answered item, with fallback count `1`, rate `1`, and `by_model` equal to
+  `{"google": 1}`.
+  [Mixed list assertions at `71e6285`, lines 82–134](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L82-L134).
+
+`readFallbackArtifact` finds exactly one match for the requested artifact under
+`results/<run-name>/*/`, then passes the containing run directory and filename
+to the existing `readRunArtifact` helper.
+[Artifact lookup at `71e6285`, lines 300–328](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L300-L328),
+[Shared artifact reader at `71e6285`, line 391](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/contract_test.go#L391).
+
+## Credential redaction in `run`
+
+`TestRunRedactsAuthFailure` checks that Google receives the dummy credential in
+`x-goog-api-key`. The handler echoes the received header value in the JSON error
+body of its HTTP 401 response. The test expects one Google request, exit `1`,
+and a failed answer row with terminal class `auth`.
+[401 case and handler at `71e6285`, lines 136–178](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L136-L178).
+
+`runFallbackFixture` sets the entire child environment from the case's
+credential map. After the child returns, it scans stdout and stderr separately
+for every dummy value, then walks the fixture directory to scan relative paths
+and file contents. The scan runs before exit status checks, so it also covers
+partial and unexpected files on failure. Leak diagnostics identify the stream,
+file, or path scan and the environment variable name without printing the
+credential value.
+[Child environment and leak scan at `71e6285`, lines 215–283](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L215-L283).
+
 ## Identifying the historical skeleton failure
 
 The review ran `TestEvaluatorRunSuccess`, `TestEvaluatorCheckSuccess`, and
@@ -53,5 +103,14 @@ with status `8` and printed `not implemented` to stderr. The assertions were
 stderr together showed that the test reached the skeleton stub.
 [Stub at `3d53319`, lines 122–125](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/main.go#L122-L125).
 The local review record is `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/13.md:49–51`.
+
+At `71e6285`, the review ran `TestRunLocalOnlyExhausted`,
+`TestRunHTTP529Fallback`, and `TestRunRedactsAuthFailure` individually. Each CLI
+invocation reached the stub, exited `8` with `not implemented` on stderr, and
+failed its exit-code assertion against `1`, `0`, or `1`, respectively. The review
+checked the intended HTTP traffic, report contents, and credential redaction
+assertions by source inspection. The recorded executions established the
+skeleton failure. The local review record is
+`plan/aaaaa-evaluador-pregunta-a-modelos-de-de/15.md:51–52`.
 
 For selection and probe behavior, see the [existing `evaluator check` reference](evaluator-check-selection.md).
