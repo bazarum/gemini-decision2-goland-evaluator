@@ -429,7 +429,7 @@ provider keys and leaves provider-reported versions and confidence absent.
           {"threshold": 0.8, "coverage": 0.6666666666666666, "accuracy": 0.5},
           {"threshold": 1, "coverage": 0, "accuracy": null}
         ],
-        "brier": {"noul": 0.01, "choice": 0.02},
+        "brier": {"noul": 0.01, "choice": 1.62},
         "score_error": 0.25,
         "latency_ms": {"p50": 25, "p95": 30},
         "tokens": {"input": 30, "output": 6},
@@ -461,7 +461,7 @@ provider keys and leaves provider-reported versions and confidence absent.
               {"threshold": 0.8, "coverage": 0.5, "accuracy": 0},
               {"threshold": 1, "coverage": 0, "accuracy": null}
             ],
-            "brier": {"noul": null, "choice": 0.02},
+            "brier": {"noul": null, "choice": 1.62},
             "score_error": 0.25,
             "latency_ms": {"p50": 25, "p95": 30},
             "tokens": {"input": 20, "output": 4},
@@ -477,7 +477,7 @@ provider keys and leaves provider-reported versions and confidence absent.
               {"threshold": 0.8, "coverage": 1, "accuracy": 0},
               {"threshold": 1, "coverage": 0, "accuracy": null}
             ],
-            "brier": {"noul": null, "choice": 0.02},
+            "brier": {"noul": null, "choice": 1.62},
             "score_error": null,
             "latency_ms": {"p50": 25, "p95": 25},
             "tokens": {"input": 20, "output": 4},
@@ -495,7 +495,7 @@ provider keys and leaves provider-reported versions and confidence absent.
           {"threshold": 0.8, "coverage": 1, "accuracy": 0.5},
           {"threshold": 1, "coverage": 0, "accuracy": null}
         ],
-        "brier": {"noul": 0.04, "choice": 0.08},
+        "brier": {"noul": 0.04, "choice": 1.28},
         "score_error": null,
         "latency_ms": {"p50": 21, "p95": 31},
         "tokens": {"input": 70, "output": 8},
@@ -527,7 +527,7 @@ provider keys and leaves provider-reported versions and confidence absent.
               {"threshold": 0.8, "coverage": 1, "accuracy": 0},
               {"threshold": 1, "coverage": 0, "accuracy": null}
             ],
-            "brier": {"noul": null, "choice": 0.08},
+            "brier": {"noul": null, "choice": 1.28},
             "score_error": null,
             "latency_ms": {"p50": 21, "p95": 31},
             "tokens": {"input": 40, "output": 8},
@@ -543,7 +543,7 @@ provider keys and leaves provider-reported versions and confidence absent.
               {"threshold": 0.8, "coverage": 1, "accuracy": 0},
               {"threshold": 1, "coverage": 0, "accuracy": null}
             ],
-            "brier": {"noul": null, "choice": 0.08},
+            "brier": {"noul": null, "choice": 1.28},
             "score_error": null,
             "latency_ms": {"p50": 21, "p95": 21},
             "tokens": {"input": 40, "output": 8},
