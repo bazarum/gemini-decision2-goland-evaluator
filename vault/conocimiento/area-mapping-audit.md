@@ -53,23 +53,27 @@ without a parent prefix that would match paths in multiple areas.
 
 ### Verify an area map
 
-1. Choose the map to evaluate. For the current configuration, read the
-   `[areas]` entries in `vault/meta/areas.toml`. For the proposal, use the
-   proposed area column above. A row marked as excluded (such as `results/`)
-   contributes no area assignment. Evaluate any explicit file entries under
-   that directory normally.
-2. From the repository root, run `git ls-files -z` and read the NUL-delimited
-   list of tracked paths. For each path, collect all distinct matching areas
-   using the exact-file and directory-prefix rules above. Check every area
-   before counting the matches.
-3. Report unmapped paths (zero matching areas) separately from overlaps (two
-   or more matching areas). List all matching areas for each overlap. The
-   tracked-path check passes when both lists are empty. When checking the
-   proposal, tracked files under `cmd/` should resolve only to `interfaces`,
-   and `results/.gitkeep` should resolve only to `conocimiento`.
-4. Separately, apply the same matching rules to the sample generated path
-   `results/muestra.json`. This check passes only when the path resolves to
-   zero areas. Test the path directly, even if the file has never been created.
+From the repository root, verify the current `vault/meta/areas.toml` with
+
+```sh
+go run ./scripts/verify-vault-areas.go
+```
+
+To check the proposal or another candidate before updating the current map,
+write its assignments under `[areas]` in a separate TOML file and pass that
+file with `-map`. A relative path is resolved from the invocation directory.
+
+```sh
+go run ./scripts/verify-vault-areas.go -map areas-proposed.toml
+```
+
+Omit rows marked `Excluido` from the TOML. For example, omit the `results/`
+prefix and keep `results/.gitkeep` as an exact entry under `conocimiento`.
+
+The verifier lists unmapped tracked paths and overlaps separately, with the
+matching areas for each overlap. It also checks `results/muestra.json` even
+when the file is absent. Verification passes when every tracked path matches
+exactly one area and the sample matches zero areas.
 
 ## Tareas que la consumen
 
