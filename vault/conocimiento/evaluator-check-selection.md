@@ -3,8 +3,8 @@ name: evaluator-check-selection
 description: Consult this entry when implementing or reviewing target selection and per-model probes for evaluator check.
 metadata:
   tipo: referencia
-commit: d04bb0f
-last_sync: 2026-12-20T16:42:26Z
+commit: 3d53319
+last_sync: 2026-12-20T17:06:25Z
 ---
 
 # Target selection for `evaluator check`
@@ -40,6 +40,38 @@ creates no files in `results/`, and performs no metrics recomputation.
 
 Use the [public interface](../interfaces/evaluator.md#evaluator-check--decisions-f--eval-f-target)
 for the exact stdout fields, exit codes, and Nimble example.
+
+## Black-box probe assertions
+
+Give the two HTTP fixture models distinct response telemetry.
+`fixture-alpha` returns version `fixture-alpha-v2` with 31 input tokens and
+2 output tokens. `fixture-beta` returns `fixture-beta-v5` with 47 input
+tokens and 3 output tokens. Decode each request body and record the model
+ID and questions in request order. Assert exactly one question of type
+`noul` in each recorded body, including both attempts that receive HTTP
+429. The successful case compares sorted model IDs to require exactly one
+request per fixture model. [HTTP fixture and body assertions at `3d53319`, lines 246–328](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/contract_test.go#L246-L328),
+[probe cases, lines 441–472](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/contract_test.go#L441-L472).
+
+The success case expects exit code `0` and exactly two stdout lines, one
+for each model. Match each line by its model key and provider/model ID.
+For each `ok` line, require the version and both token counts from that
+model's own response, and parse `latency` as a nonnegative Go duration.
+In the rate-limit case, alpha receives HTTP 429 on both attempts and beta
+answers. Compare the trace in its recorded order to
+`fixture-alpha, fixture-alpha, fixture-beta`. Expect exit code `1` and one
+stdout line per model, with `rate_limit` for alpha and `ok` plus beta's
+response telemetry and valid latency for beta.
+[Probe cases at `3d53319`, lines 441–472](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/contract_test.go#L441-L472),
+[stdout and filesystem assertions, lines 534–619](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/contract_test.go#L534-L619).
+
+In the success case, start without `results/` and assert during cleanup
+that it is still absent. In the rate-limit case, seed
+`results/existing.txt` with known contents and a fixed modification time.
+After the command, require it to remain the sole entry in `results/` and
+verify that it is still a regular file with the same contents and
+modification time. [Probe cases at `3d53319`, lines 441–472](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/contract_test.go#L441-L472),
+[filesystem assertions, lines 585–619](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/3d53319d97ea6492894474cd172d689f1545abd6/cmd/evaluator/contract_test.go#L585-L619).
 
 ## Selection-only skeleton baseline at `d04bb0f`
 
