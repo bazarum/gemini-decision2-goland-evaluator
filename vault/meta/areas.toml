@@ -1,5 +1,8 @@
 # Map of repository paths to vault areas (read by `maestro vault-registro`).
+# results/ se excluye del mapa porque contiene salidas generadas
 [areas]
-conocimiento = ["cmd/", "internal/", "vault/conocimiento/"]
+conocimiento = ["internal/", "vault/conocimiento/", ".gitignore", "results/.gitkeep"]
 spec = ["CLAUDE.md", "README.md", "go.mod", "go.sum", "configs/", "datasets/", "vault/spec/"]
 interfaces = ["cmd/", "vault/interfaces/"]
+meta = ["vault/meta/"]
+planes = ["vault/planes/"]
