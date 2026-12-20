@@ -19,9 +19,11 @@ and `README.md` and the documentation under `vault/`.
 `cmd/` was mapped to both `conocimiento` and `interfaces`. Give it to
 `interfaces` because it implements the commands, flags and exit behavior
 documented in `vault/interfaces/evaluator.md`. `results/` had no area assigned.
-Record its exclusion explicitly because it contains generated run outputs.
-`.gitignore` ignores the run outputs and exempts `results/.gitkeep`, the only
-tracked file in that directory. The output location
+Assign its only tracked file, `results/.gitkeep`, to `conocimiento` as repository
+scaffolding. `.gitignore` exempts that file and ignores generated run outputs.
+Use an exact entry for `results/.gitkeep` and omit the `results/` directory
+prefix. This gives the placeholder one match and gives generated paths such as
+`results/muestra.json` zero matches. The output location
 is part of the CLI documentation, and output formats and metric definitions
 belong in `vault/spec/metrics.md`. Model behavior and fallback rules are defined
 in `vault/spec/decision-models.md`.
@@ -37,7 +39,8 @@ in `vault/spec/decision-models.md`.
 | `go.mod` | `spec` | `spec` | Go module and dependency declarations |
 | `go.sum` | `spec` | `spec` | Go dependency checksums |
 | `.gitignore` | Unmapped | `conocimiento` | Repository maintenance rules for local files and generated outputs |
-| `results/` | Unmapped | Excluded | Generated run output directory, including its tracked placeholder |
+| `results/` | Unmapped | Excluido | Omit the directory prefix so generated run outputs stay outside the map |
+| `results/.gitkeep` | Unmapped | `conocimiento` | Exact file entry for the tracked placeholder that keeps the output directory in the checkout |
 | `vault/conocimiento/` | `conocimiento` | `conocimiento` | Persistent project knowledge |
 | `vault/interfaces/` | `interfaces` | `interfaces` | Public interface documentation |
 | `vault/spec/` | `spec` | `spec` | Model behavior, output formats and metric definitions |
@@ -51,5 +54,6 @@ without a parent prefix that would match paths in multiple areas.
 ## Tareas que la consumen
 
 - [Task 17](../planes/aaaaa-evaluador-pregunta-a-modelos-de-de/stream-1/17.md)
-  uses the proposed assignments and the rationale for excluding `results/`
-  when updating and verifying `vault/meta/areas.toml`.
+  uses the proposed assignments, including the exact entry for `results/.gitkeep`
+  and the exclusion of generated `results/` outputs, when updating and verifying
+  `vault/meta/areas.toml`.
