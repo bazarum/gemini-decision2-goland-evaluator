@@ -3,8 +3,8 @@ name: decision-target-wiring
 description: Consult this entry for target construction, adapter configuration at call time, and validation before each model call.
 metadata:
   tipo: decision
-commit: 53b2eb0
-last_sync: 2026-12-20T16:22:11Z
+commit: 4af742a
+last_sync: 2026-12-20T16:48:39Z
 ---
 
 # Wiring resolved models into decision targets
@@ -37,6 +37,33 @@ a request. It applies the configured `Headers` to the outgoing request while
 leaving the configuration map untouched, and it calls `config.Provider.APIKey()`
 to read the key at call time. In the verified tree at `9b35167`, both `Decide`
 methods are stubs that panic with `no implementado`.
+
+At the `4af742a` baseline, `evaluator run` prepares runner targets and report
+input, then returns through the CLI stub. The credential handling below is
+the end-to-end contract for `run` at that baseline.
+[CLI stub, lines 92–124](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/4af742aeebdee0be4b463532664da218b1b7ee6d/cmd/evaluator/main.go#L92-L124).
+
+When `api_key_env` is omitted, `config.Provider.APIKey()` returns an empty
+string and a nil error. The adapter enforces whether its provider requires a
+key and returns `auth` if a provider that requires a key omits `api_key_env`.
+When a configured variable for a required key is unset or empty, the call
+fails with `auth` before sending an HTTP request. `evaluator run` treats that
+local environment failure as exit code `5` and identifies the variable by name
+only, for example `missing environment variable GEMINI_API_KEY`. The public
+interface excludes API key values from logs and error messages.
+[Key lookup, lines 165–175](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/f858a41b3647b28af88bd90c34db55989e11dd51/internal/config/decisions.go#L165-L175),
+[Secrets contract, lines 111–121](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L111-L121),
+[Public `run` guarantees and exit codes, lines 66–86](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/4af742aeebdee0be4b463532664da218b1b7ee6d/vault/interfaces/evaluator.md#L66-L86).
+
+An upstream `auth` rejection stops fallback for the item–target pair and
+follows the pair failure path. `answers.jsonl` retains the item ID and the
+normalized `auth` class in the attempt trace for that failed pair. Output
+artifacts omit the sent context, request state, credentials, and free-text
+errors.
+[Error classification, lines 52–55](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L52-L55),
+[Fallback rules, lines 77–81](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L77-L81),
+[Output privacy and item IDs, lines 8–22](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/80315f76bb4351a98536737da272819e3b77e66b/vault/spec/metrics.md#L8-L22),
+[Failed rows and attempt traces, lines 54–70](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/80315f76bb4351a98536737da272819e3b77e66b/vault/spec/metrics.md#L54-L70).
 
 See the project working rules for provider assignments and credential handling,
 and the API reference for HTTP routes, authentication headers, and payloads.
