@@ -6,7 +6,7 @@ targets = ["jev", "gemini-decision", "nimble", "local-first"]
 
 [run]
 name = "example"
-dataset = "datasets/minimal.jsonl"
+dataset = "datasets/example.jsonl"
 output_dir = "results"     # written to results/<name>/<timestamp>/
 concurrency = 4            # items in parallel per target
 timeout = "2m"             # cap per item, retries and fallback included
