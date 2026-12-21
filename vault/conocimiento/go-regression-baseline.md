@@ -17,11 +17,22 @@ metadata:
    process, leaving later tests with an unknown result. Rerun each affected
    package without its already recorded panicking tests to find any further
    failures, adding them to the comparison.
-3. Run each named test individually on both revisions. For each run, record
-   the revision, package, exact test name, command, exit code, and observed
-   failure. Confirm the test actually ran and capture the failed assertion
-   or the panic message and originating frame. If a helper wraps the Go
-   runner, record both exit codes when available.
+3. From the repository root, run the verifier once for each identified
+   package and exact top-level test name.
+
+   ```sh
+   go run ./scripts/verify-go-test-baseline.go \
+     -base "$baseline_ref" -revision "$review_ref" -package "$package_path" -test "$test_name"
+   ```
+
+   The verifier runs the exact test without caching in two temporary detached
+   worktrees with the same environment. It checks the JSON events for a start
+   event for the selected test in each revision. Save the printed commands,
+   commit IDs, full output, and both `go test` exit codes. Record the verifier's
+   exit code separately. A zero exit code means both results were collected,
+   including any test failures. A nonzero exit code signals incomplete
+   verification. Use the output to capture the failed assertion or the panic
+   message and originating frame for each failure.
 4. Classify a failure as pre-existing when the same test reproduces the same
    failure on the baseline. A baseline pass or a different failure needs its
    own investigation. A test that was never reached in a full run has no
@@ -39,15 +50,17 @@ The task closure requirement in `CLAUDE.md` calls for a green
 | `dcc4861` (pre-adapter baseline) | 1 | `TestFactoryChainRedactsAuthError` reached `typeSafe.Decide`, which panicked with `no implementado`. The package stopped before `TestGoogleContract` ran. |
 | `fa0d0b3` (evaluated revision) | 1 | `TestGoogleContract` reached `google.Decide`, which panicked with `no implementado`. |
 
-For a targeted reproduction, run this from the module root at each revision.
+To repeat the comparison from a checkout that contains the verifier, run this
+from the repository root.
 
 ```sh
-ralph-loop prevalidar-test --package ./internal/decision --test TestGoogleContract
+go run ./scripts/verify-go-test-baseline.go \
+  -base dcc4861 -revision fa0d0b3 -package ./internal/decision -test TestGoogleContract
 ```
 
-On both revisions the isolated run reached `TestGoogleContract/respuesta`
-and reproduced the panic at `internal/decision/google.go:19`. The underlying
-Go test exited `1` and the helper exited `8` on each revision. This identified
+In the original review, both isolated runs reached `TestGoogleContract/respuesta`
+and reproduced the panic at `internal/decision/google.go:19`. Go exited `1`
+and `ralph-loop prevalidar-test` exited `8` on each revision. This identified
 the Google failure as pre-existing. In separate named runs, the factory test
 exited `1` with the TypeSafe panic at `dcc4861` and passed with exit `0` at
 `fa0d0b3`.
