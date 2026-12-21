@@ -1,11 +1,29 @@
 ---
 name: go-regression-baseline
-description: Consult this entry to compare Go test failures against a baseline or document a staged regression through integration.
+description: Consult this entry to verify full Go regression at task closure or compare Go test failures against a baseline.
 metadata:
   tipo: metodologia
 ---
 
-# Diagnosing a red Go suite against an isolated baseline
+# Go regression verification and baseline diagnosis
+
+## Full regression at task closure
+
+Run the full verifier from the Go module root when checking a task for closure,
+including after integration of work covered by an authorized partial regression.
+
+```sh
+go run ./scripts/verify-go-regression.go
+```
+
+The verifier runs `go test ./...`, `go vet ./...`, and `go build ./...` in that
+order, across all packages and without filters or interactive prompts. It
+forwards each command's standard output and standard error and prints its exit
+code on a separate line. It runs all three checks even if one fails and exits
+with `0` only when all three succeed.
+[Canonical task closure checks](../../CLAUDE.md#canonical-commands).
+
+## Diagnosing a red Go suite against an isolated baseline
 
 1. Run `go test ./...` from the module root on the revision under review.
    Preserve the command, commit ID, process exit code, and full output.
@@ -39,9 +57,6 @@ metadata:
    result until it is exercised separately.
 
 Record the regression diagnosis alongside the full-suite result.
-The task closure requirement in `CLAUDE.md` calls for a green
-`go test ./...`, along with green build and static analysis checks.
-[Canonical commands](../../CLAUDE.md#canonical-commands).
 
 ## TypeSafe regression review
 
