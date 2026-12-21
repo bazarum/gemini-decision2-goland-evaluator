@@ -1,7 +1,7 @@
-// Package decision es el contrato normalizado para preguntar a modelos de
-// decisión (Jev, Gemini Decision 2, Nimble en Ollama...). Los adaptadores de
-// cada API traducen a y desde estos tipos; el resto de la app no sabe qué
-// proveedor hay detrás.
+// Package decision is the normalized contract for asking decision models
+// (Jev, Gemini Decision 2, Nimble on Ollama...). Each API adapter translates
+// to and from these types; the rest of the app does not know which provider
+// is behind it.
 package decision
 
 import (
@@ -9,67 +9,82 @@ import (
 	"time"
 )
 
-// Kind es el tipo de pregunta, común a todos los proveedores.
+// Kind is the question kind, common to every provider.
 type Kind string
 
 const (
-	KindNoul   Kind = "noul"   // ¿se cumple? -> P(sí)
-	KindChoice Kind = "choice" // ¿cuál de estas opciones? -> opción + distribución
-	KindScore  Kind = "score"  // ¿en qué punto de la escala? -> valor fraccionario + distribución
+	KindNoul   Kind = "noul"   // does it hold? -> P(yes)
+	KindChoice Kind = "choice" // which of these options? -> option + distribution
+	KindScore  Kind = "score"  // where on the scale? -> fractional value + distribution
 )
 
-// Option es una opción de una pregunta choice. El orden declarado se conserva.
+// Option is an option of a choice question. Declared order is preserved.
 type Option struct {
 	ID          string `json:"id"`
 	Description string `json:"description,omitempty"`
 }
 
-// Question es una pregunta cerrada. El id no lo ve el modelo.
+// Question is a closed question. The model never sees the id.
 type Question struct {
 	ID           string   `json:"id"`
 	Kind         Kind     `json:"kind"`
 	Instructions string   `json:"instructions"`
-	True         string   `json:"true,omitempty"`    // noul, criterio opcional
-	False        string   `json:"false,omitempty"`   // noul, criterio opcional
+	True         string   `json:"true,omitempty"`    // noul, optional criterion
+	False        string   `json:"false,omitempty"`   // noul, optional criterion
 	Options      []Option `json:"options,omitempty"` // choice
-	Levels       []string `json:"levels,omitempty"`  // score, de menor a mayor
+	Levels       []string `json:"levels,omitempty"`  // score, lowest to highest
 }
 
-// Request agrupa varias preguntas sobre el mismo contexto en una sola llamada.
-// Questions es una lista ordenada: la misma petición produce siempre el mismo JSON.
+// Request groups several questions about the same context into a single call.
+// Questions is an ordered list: the same request always produces the same JSON.
 type Request struct {
 	State     any        `json:"state"`
 	Questions []Question `json:"questions"`
 }
 
-// Answer es la respuesta normalizada a una pregunta.
+// Answer is the normalized answer to one question.
 type Answer struct {
 	Kind               Kind               `json:"kind"`
-	Noul               float64            `json:"noul,omitempty"`   // P(sí)
-	Choice             string             `json:"choice,omitempty"` // opción ganadora
-	Score              float64            `json:"score,omitempty"`  // media ponderada del índice de nivel
-	Probabilities      map[string]float64 `json:"probabilities"`    // distribución completa
-	Confidence         float64            `json:"confidence"`       // calculada aquí, igual para todos
+	Noul               float64            `json:"noul,omitempty"`   // P(yes)
+	Choice             string             `json:"choice,omitempty"` // winning option
+	Score              float64            `json:"score,omitempty"`  // probability-weighted mean of the level index
+	Probabilities      map[string]float64 `json:"probabilities"`    // full distribution
+	Confidence         float64            `json:"confidence"`       // computed here, the same for every provider
 	ProviderConfidence *float64           `json:"provider_confidence,omitempty"`
 }
 
-// Usage son los tokens que declara el proveedor.
+// Usage holds token counts and records unavailable counts separately from zero.
 type Usage struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
+	InputTokens   int  `json:"input_tokens"`
+	OutputTokens  int  `json:"output_tokens"`
+	InputUnknown  bool `json:"-"`
+	OutputUnknown bool `json:"-"`
 }
 
-// Response es la respuesta de un modelo a una Request completa.
+func reportedUsage(input, output *int) Usage {
+	var usage Usage
+	usage.InputUnknown = input == nil || *input < 0
+	usage.OutputUnknown = output == nil || *output < 0
+	if !usage.InputUnknown {
+		usage.InputTokens = *input
+	}
+	if !usage.OutputUnknown {
+		usage.OutputTokens = *output
+	}
+	return usage
+}
+
+// Response is one model's answer to a whole Request.
 type Response struct {
-	Model         string            `json:"model"`          // clave del catálogo, p. ej. "jev"
-	Provider      string            `json:"provider"`       // clave del proveedor
-	ProviderModel string            `json:"provider_model"` // versión real, si el proveedor la devuelve
-	Answers       map[string]Answer `json:"answers"`        // por id de pregunta
+	Model         string            `json:"model"`          // catalog key, e.g. "jev"
+	Provider      string            `json:"provider"`       // provider key
+	ProviderModel string            `json:"provider_model"` // actual version, if the provider returns it
+	Answers       map[string]Answer `json:"answers"`        // by question id
 	Usage         Usage             `json:"usage"`
 	Latency       time.Duration     `json:"latency"`
 }
 
-// Capabilities son los límites de un modelo, validados antes de llamar.
+// Capabilities are a model's limits, validated before calling.
 type Capabilities struct {
 	MaxOptions     int
 	MaxLevels      int
@@ -77,8 +92,8 @@ type Capabilities struct {
 	MaxInputTokens int
 }
 
-// Provider es lo que implementa cada adaptador de API.
-// model es el identificador del modelo en el proveedor (p. ej. "jev-1.14.0").
+// Provider is implemented by each API adapter.
+// model is the model id at the provider (e.g. "jev-1.14.0").
 type Provider interface {
 	Decide(ctx context.Context, model string, req Request) (Response, error)
 }
