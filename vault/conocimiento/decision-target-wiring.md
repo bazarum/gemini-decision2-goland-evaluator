@@ -3,17 +3,21 @@ name: decision-target-wiring
 description: Consult this entry for target construction, adapter configuration at call time, and validation before each model call.
 metadata:
   tipo: decision
-commit: 4af742a
-last_sync: 2026-12-20T16:48:39Z
+commit: fa0d0b3
+last_sync: 2026-12-21T05:36:21Z
 ---
 
 # Wiring resolved models into decision targets
 
 `decision.TargetFromResolved` selects the adapter for `Target.Impl` from
-`config.Resolved.Provider.API`. `config.APITypeSafe` (`typesafe-systemone`)
-selects `NewTypeSafe`, and `config.APIGoogle` (`google-decisions`) selects
-`NewGoogle`. For any other API, the factory returns a zero `decision.Target`
-and an error that names the unsupported API value.
+`config.Resolved.Provider.API`. For `config.APITypeSafe` (`typesafe-systemone`),
+the factory calls the internal `newTypeSafe` constructor with `Resolved.Provider`
+and `Resolved.Model.MaxInputTokens`. The limit belongs to the resolved catalog
+alias, so aliases for the same remote model can have different limits. For
+`config.APIGoogle` (`google-decisions`), the factory calls `NewGoogle`. For any
+other API, it returns a zero `decision.Target` and an error that names the
+unsupported API value.
+[Factory at `fa0d0b3`, lines 10–17](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/factory.go#L10-L17).
 
 | Target field | Source in `config.Resolved` | Meaning |
 | --- | --- | --- |
@@ -23,20 +27,30 @@ and an error that names the unsupported API value.
 | `Timeout` | `Timeout` | Resolved timeout, copied unchanged |
 | `Retries` | `Retries` | Resolved retry count, copied unchanged |
 
-Both constructors retain the full `config.Provider`, including `BaseURL`,
+Both adapters retain the full `config.Provider`, including `BaseURL`,
 `APIKeyEnv`, and `Headers`. The factory and constructors do no environment
 lookups or HTTP requests. [Factory](../../internal/decision/factory.go),
 [TypeSafe adapter](../../internal/decision/typesafe.go),
 [Google adapter](../../internal/decision/google.go),
 [Configuration types and resolution](../../internal/config/decisions.go).
 
+## TypeSafe input token limit
+
+The public `NewTypeSafe(config.Provider) Provider` constructor keeps its
+signature and passes zero as the configured limit, which skips the token-budget
+check. With a positive limit, `Decide` estimates one token per four bytes of the
+complete serialized JSON request body, rounded up. An estimate equal to the
+limit passes the check. A larger estimate returns `ClassContext` before the
+POST, and `Chain` moves to the next target without retrying the current target.
+[TypeSafe limit at `fa0d0b3`, lines 30–55](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/typesafe.go#L30-L55),
+[Chain fallback at `fa0d0b3`, lines 101–113](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/client.go#L101-L113).
+
 ## Adapter responsibilities at call time
 
 The approved contract assigns each adapter two responsibilities when building
 a request. It applies the configured `Headers` to the outgoing request while
 leaving the configuration map untouched, and it calls `config.Provider.APIKey()`
-to read the key at call time. In the verified tree at `9b35167`, both `Decide`
-methods are stubs that panic with `no implementado`.
+to read the key at call time.
 
 At the `4af742a` baseline, `evaluator run` prepares runner targets and report
 input, then returns through the CLI stub. The credential handling below is
@@ -100,12 +114,18 @@ can try the next model without retrying the current one. An unsupported
 question kind, malformed structure, or out-of-range question, option, or
 level count yields `invalid` and stops the chain.
 
-## Verification
+## Verification and history
 
+- The December 20, 2026 skeleton at `9b35167` had two `Decide` stubs that
+  panicked with `no implementado`. On the same day, `5d4362a` implemented
+  TypeSafe `Decide`. On December 21, `fa0d0b3` added the configured input limit.
+  [TypeSafe implementation at `5d4362a`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/5d4362ae7ec2145adcc80e1ada183e534d5757d6/internal/decision/typesafe.go).
+- The local `httptest` check for `fa0d0b3` confirmed zero POSTs above the
+  limit, fallback without retry to a second alias of the same model, and
+  acceptance at the limit.
 - The contract is `vault/spec/decision-models.md` at `53b2eb0`.
   [Pre-call validation, lines 24–43](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L24-L43),
   [fallback, lines 73–81](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L73-L81).
-- The four source files linked above were inspected in the tree at `9b35167`.
 - The implementation plan records the call-time contract and its acceptance in
   `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/05.md`, lines 28–29, 46, and 55.
 - The three credential tests were expected to fail against the skeleton at
