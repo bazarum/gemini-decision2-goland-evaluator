@@ -107,12 +107,21 @@ total question count, and positive `MaxInputTokens` to the estimated tokens
 for the entire input, including shared state, question instructions, and
 criteria. Use the lower of the configured `max_input_tokens` and the
 adapter-known input limit when both are positive. If only one is positive,
-use that limit. See the [detailed pre-call checks](../spec/decision-models.md#pre-call-validation).
+use that limit.
+[Pre-call validation at `53b2eb0`, lines 24–43](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L24-L43).
 
 An estimate above the effective token limit yields `context`, so the chain
 can try the next model without retrying the current one. An unsupported
 question kind, malformed structure, or out-of-range question, option, or
 level count yields `invalid` and stops the chain.
+
+At `68b92a5`, the `gemini-decision` alias sets `max_input_tokens = 262144`.
+`TargetFromResolved` passes only `r.Provider` to `NewGoogle`, leaving the
+alias limit unavailable to the adapter. Google `Decide` encodes and sends
+the POST without checking the request against that configured budget.
+[Catalog, line 46](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/68b92a59441787df54ab01acce81424e4ec35716/configs/decisions.toml#L46),
+[Factory, lines 7–17](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/68b92a59441787df54ab01acce81424e4ec35716/internal/decision/factory.go#L7-L17),
+[Google constructor and request path, lines 32–85](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/68b92a59441787df54ab01acce81424e4ec35716/internal/decision/google.go#L32-L85).
 
 ## Verification and history
 
