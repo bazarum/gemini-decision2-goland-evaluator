@@ -1,6 +1,6 @@
 ---
 name: go-regression-baseline
-description: Consult this entry to compare Go test failures when a panic stops a package before later tests run.
+description: Consult this entry to compare Go test failures against a baseline or record an explicitly authorized partial regression before integration.
 metadata:
   tipo: metodologia
 ---
@@ -81,3 +81,47 @@ suite results and the per-test inventory were recorded in
   [TypeSafe implementation](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/typesafe.go#L38),
   [Google test](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/google_test.go#L97-L105),
   [Google panic](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/google.go#L18-L20).
+
+## Staged regression before `run` integration at `e55ba8a`
+
+When the plan explicitly authorizes a partial regression, record the full
+suite's failure and the partial result separately. For each run, preserve the
+revision, command, Go version, exit code, and output. Cite the authorization,
+name the excluded packages and tests, and tie each exclusion to the pending
+implementation it exercises. Keep the unfiltered suite as the integration gate.
+
+On December 21, 2026, the user corrected the plan to authorize a partial
+regression for task 20, which delivered the provider factory and `check`.
+The review recorded two results at `e55ba8a`.
+
+- **Full suite.** `go test ./...` from the module root exited `1`.
+  `TestEvaluatorRunSuccess` got CLI exit `8` instead of `0` and `not implemented`
+  on stderr. The runner and report tests reached `panic: not implemented`.
+- **Authorized partial regression.** The command below exited `0` on
+  Go 1.26.5. An uncached repeat with `-count=1` also passed.
+
+  ```sh
+  go test $(go list ./... | grep -v -e /internal/runner -e /internal/report) \
+    -skip '^(TestEvaluatorRun|TestRun)'
+  ```
+
+The partial run excluded these dependencies of task 21's `run` implementation.
+
+- `internal/runner` exercises `runner.Execute`, which still panicked at
+  [`internal/runner/runner.go:42`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/internal/runner/runner.go#L42).
+- `internal/report` exercises `report.Write`, which still panicked at
+  [`internal/report/report.go:21`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/internal/report/report.go#L21).
+- Seven tests in `cmd/evaluator` exercised the `run` CLI contract while its
+  normal execution path still returned through the stub. The filter skipped
+  `TestEvaluatorRunSuccess`, `TestEvaluatorRunErrors`, `TestRunMissingKeyConfig`,
+  `TestRunMissingKeyEnv`, `TestRunLocalOnlyExhausted`, `TestRunHTTP529Fallback`,
+  and `TestRunRedactsAuthFailure`.
+  [`cmd/evaluator/main.go:82–115`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/cmd/evaluator/main.go#L82-L115).
+
+Task 20's authorization and results are recorded in
+`plan/aaaaa-evaluador-pregunta-a-modelos-de-de/20.md:62–72`, including separate
+passes for `go vet ./...` and `go build ./...`. The plan required a green,
+unfiltered `go test ./...`, including `TestEvaluatorRunSuccess`, when task 21
+integrated `run`. That requirement is recorded in
+`plan/aaaaa-evaluador-pregunta-a-modelos-de-de/21.md:47–53` and follows the
+project's [canonical task closure checks](../../CLAUDE.md#canonical-commands).
