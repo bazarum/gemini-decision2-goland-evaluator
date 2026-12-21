@@ -87,12 +87,43 @@ the skeleton baseline exit codes. [CLI dispatch and configuration loading](https
 [stub](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/d04bb0f82c48f8f01c4ae4f29bb5ab2cc4e85dec/cmd/evaluator/main.go#L122-L125),
 [exit code definitions](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/d04bb0f82c48f8f01c4ae4f29bb5ab2cc4e85dec/internal/exitcode/exitcode.go#L6-L14).
 
-While the selection-only skeleton is in place, run
-`go run ./scripts/verify-check-skeleton.go` from the repository root to verify
-the historical behavior at `d04bb0f`. The verifier builds the evaluator and
-checks exit statuses `8`, `8`, `4`, and `2` for `check`, `check jev`,
+`go run ./scripts/verify-check-skeleton.go` builds the evaluator from the
+working tree and checks the historical behavior of the `d04bb0f` skeleton.
+It expects exit statuses `8`, `8`, `4`, and `2` for `check`, `check jev`,
 `check target-inexistente`, and `check jev nimble`, respectively. It also
 checks for the full `not implemented` line on stderr in the two valid cases.
+[Skeleton verifier](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/scripts/verify-check-skeleton.go#L36-L66).
+
+## Implemented probes at `e55ba8a` (2026-12-21)
+
+The explicit `check` dispatch returns through `checkTargets` after loading
+the catalog and before `LoadEvaluation`, so an explicit probe can run with
+the evaluation file absent. The no-argument `check` branch calls the same
+function with the loaded evaluation's targets. `probeModel` runs each probe
+through a `decision.Chain` containing one target. [Explicit dispatch, lines 36–52](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/cmd/evaluator/main.go#L36-L52),
+[subcommand dispatch, lines 72–75](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/cmd/evaluator/main.go#L72-L75),
+[probe implementation, lines 17–86](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/cmd/evaluator/check.go#L17-L86).
+
+A missing required credential produces an `auth` error before any HTTP
+request, with HTTP status zero in the adapter error and CLI exit code `5`.
+An HTTP `401` is also an `auth` error and counts as a probe failure with
+exit code `1`. The CLI contract checks exit code `5` and zero requests for
+the missing-key case. The review recorded a loopback check of both cases
+in `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/20.md:59–60`.
+[CLI contract tests, lines 441–533](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/cmd/evaluator/contract_test.go#L441-L533),
+[error handling, lines 50–65](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/cmd/evaluator/check.go#L50-L65).
+
+On success, `check` omits `version=` when the provider version is empty.
+If the version contains the configured API key, the formatter replaces
+every occurrence with `[redacted]`. The catalog key, combined provider/model
+identifier, and version pass through `probeField`, which applies Go string
+quoting to fields containing Unicode whitespace or control characters.
+[Field formatting, lines 46–86](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/cmd/evaluator/check.go#L46-L86).
+
+The public interface at `e55ba8a` still describes real probes as a future
+contract, lists `8` for the planned stub, and says the CLI treats `check`
+as an unknown command. Use the implementation and contract tests above for
+the behavior at that revision. [Public interface, lines 5–47](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/e55ba8aff32fd2f16e1830de0170fc482709f593/vault/interfaces/evaluator.md#L5-L47).
 
 See [decision target wiring](decision-target-wiring.md) for adapter construction
 and credentials, and [metrics example verification](metrics-example-verification.md)
