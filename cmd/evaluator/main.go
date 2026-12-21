@@ -3,7 +3,7 @@
 //
 //	evaluator config   [-decisions F] [-eval F]   validate and show the configuration
 //	evaluator dataset  [-eval F]                  validate the dataset
-//	evaluator check    [-decisions F] [-eval F] [target]   resolve model selection
+//	evaluator check    [-decisions F] [-eval F] [target]   probe each selected model
 //	evaluator run      [-decisions F] [-eval F]   prepare the evaluation
 package main
 
@@ -77,16 +77,6 @@ func run(args []string) exitcode.Code {
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", args[0])
 		return exitcode.Usage
 	}
-}
-
-func checkTargets(d *config.Decisions, names []string) exitcode.Code {
-	for _, name := range names {
-		if _, err := d.Resolve(name); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return exitcode.Config
-		}
-	}
-	return notImplemented()
 }
 
 func runEvaluation(d *config.Decisions, e *config.Evaluation) exitcode.Code {
