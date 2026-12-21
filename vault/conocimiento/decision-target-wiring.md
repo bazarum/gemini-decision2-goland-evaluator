@@ -1,10 +1,10 @@
 ---
 name: decision-target-wiring
-description: Consult this entry for target construction, adapter configuration at call time, and validation before each model call.
+description: Consult this entry for target construction, credential checks in run and check, and validation before model calls.
 metadata:
   tipo: decision
-commit: fa0d0b3
-last_sync: 2026-12-21T05:36:21Z
+commit: 00e2a80
+last_sync: 2026-12-21T06:16:47Z
 ---
 
 # Wiring resolved models into decision targets
@@ -45,41 +45,41 @@ POST, and `Chain` moves to the next target without retrying the current target.
 [TypeSafe limit at `fa0d0b3`, lines 30–55](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/typesafe.go#L30-L55),
 [Chain fallback at `fa0d0b3`, lines 101–113](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/fa0d0b377b29884f13c6e4cd8340272866268e73/internal/decision/client.go#L101-L113).
 
-## Adapter responsibilities at call time
+## Credential checks in `run` and `check`
 
-The approved contract assigns each adapter two responsibilities when building
-a request. It applies the configured `Headers` to the outgoing request while
-leaving the configuration map untouched, and it calls `config.Provider.APIKey()`
-to read the key at call time.
+At `00e2a80`, `evaluator run` checks credentials in two passes before calling
+`runner.Execute`. While building the selected target chains, it requires an
+`api_key_env` declaration for every resolved provider that needs a key,
+including providers reached only through fallback. A missing declaration returns
+`4` and names the provider and field. Once all selected chains are built,
+`run` calls `APIKey()` for their providers. An unset or empty variable named
+by a provider returns `5` with the variable name. Both checks finish before
+any model request, and the environment check discards the returned key.
+[Run preflight and dispatch](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/run.go#L27-L63),
+[Credential requirements and lookup](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/config/decisions.go#L180-L195).
 
-At the `4af742a` baseline, `evaluator run` prepares runner targets and report
-input, then returns through the CLI stub. The credential handling below is
-the end-to-end contract for `run` at that baseline.
-[CLI stub, lines 92–124](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/4af742aeebdee0be4b463532664da218b1b7ee6d/cmd/evaluator/main.go#L92-L124).
+`evaluator check` also checks required declarations for all selected models
+before probing and returns `4` for a missing declaration. It then probes each
+model independently and classifies credential failures after the call returns.
+A local adapter `auth` error with no HTTP status (`Status == 0`) yields `5`.
+A remote `auth` rejection carries an HTTP status and yields `1` for that probe.
+[Check declaration validation and probe classification](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/check.go#L24-L72).
 
-When `api_key_env` is omitted, `config.Provider.APIKey()` returns an empty
-string and a nil error. The adapter enforces whether its provider requires a
-key and returns `auth` if a provider that requires a key omits `api_key_env`.
-When a configured variable for a required key is unset or empty, the call
-fails with `auth` before sending an HTTP request. The public interface
-excludes API key values from logs and error messages.
-[Key lookup, lines 165–175](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/f858a41b3647b28af88bd90c34db55989e11dd51/internal/config/decisions.go#L165-L175),
-[Secrets contract, lines 111–121](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L111-L121),
-[Public `run` guarantees and exit codes, lines 66–86](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/4af742aeebdee0be4b463532664da218b1b7ee6d/vault/interfaces/evaluator.md#L66-L86).
+Both adapters still call `config.Provider.APIKey()` when building each
+request. They apply the configured `Headers` to the outgoing request and leave
+the configuration map untouched. When `api_key_env` is omitted, `APIKey()`
+returns an empty string and a nil error. Each adapter enforces its provider's
+key requirement at call time and reports missing credentials as `auth` before
+sending an HTTP request.
+[TypeSafe call path](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/decision/typesafe.go#L56-L78),
+[Google call path](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/decision/google.go#L36-L64).
 
-When `evaluator run` selects a Google target, `TestRunMissingKeyConfig`
-requires exit code `4` if the provider omits the required `api_key_env`
-declaration. Stderr must identify the provider and the `api_key_env` field.
-`evaluator run` treats an unset or empty required variable as an environment
-failure with exit code `5`. `TestRunMissingKeyEnv` covers the unset case and
-requires stderr to name the variable. Both tests require zero HTTP requests.
-[CLI credential assertions at `71e6285`, lines 31–57](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L31-L57).
-
-An upstream `auth` rejection stops fallback for the item–target pair and
-follows the pair failure path. `answers.jsonl` retains the item ID and the
-normalized `auth` class in the attempt trace for that failed pair. Output
-artifacts omit the sent context, request state, credentials, and free-text
-errors.
+In `run`, an upstream `auth` rejection stops fallback for the item–target pair
+and contributes to exit code `1` after the reports are written.
+`answers.jsonl` retains the item ID and the normalized `auth` class in the
+attempt trace for that failed pair. Output artifacts omit the sent context,
+request state, credentials, and free-text errors.
+[Run reporting and outcome handling](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/run.go#L68-L78),
 [Error classification, lines 52–55](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L52-L55),
 [Fallback rules, lines 77–81](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L77-L81),
 [Output privacy and item IDs, lines 8–22](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/80315f76bb4351a98536737da272819e3b77e66b/vault/spec/metrics.md#L8-L22),
@@ -137,8 +137,12 @@ the POST without checking the request against that configured budget.
   [fallback, lines 73–81](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/53b2eb021f334ec8468832ae6d1084c0546e95d4/vault/spec/decision-models.md#L73-L81).
 - The implementation plan records the call-time contract and its acceptance in
   `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/05.md`, lines 28–29, 46, and 55.
-- The three credential tests were expected to fail against the skeleton at
-  `71e6285`. The two CLI cases reached the stub and got exit code `8` with
-  `not implemented` on stderr. The chain case reached the TypeSafe `Decide`
-  stub and panicked with `no implementado`. The local review record is
-  `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/15.md:51–52`.
+- On December 20, 2026, the `run` skeleton at `4af742a` prepared runner
+  targets and report input before returning from the CLI stub. The early CLI
+  credential tests hit that stub and returned `8` at `71e6285`.
+  [CLI stub](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/4af742aeebdee0be4b463532664da218b1b7ee6d/cmd/evaluator/main.go#L92-L124).
+- The December 21 integration at `00e2a80` passed `TestRunMissingKeyConfig`,
+  `TestRunMissingKeyEnv`, and `TestRunRedactsAuthFailure` in the acceptance
+  run recorded at `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/21.md:56–57`.
+  [Declaration and environment tests](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/fallback_e2e_test.go#L31-L57),
+  [Remote auth test](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/fallback_e2e_test.go#L136-L146).
