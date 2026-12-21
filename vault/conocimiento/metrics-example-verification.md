@@ -1,10 +1,10 @@
 ---
 name: metrics-example-verification
-description: Consult this entry to verify the published metrics example or test report.Write with synthetic outcomes.
+description: Consult this entry to verify the published metrics example or test report.Write for metrics and artifact preservation on collision.
 metadata:
   tipo: metodologia
-commit: d3e853a
-last_sync: 2026-12-20T17:27:08Z
+commit: 00e2a80
+last_sync: 2026-12-21T06:14:56Z
 ---
 
 # Independently verifying the run metrics example
@@ -94,6 +94,26 @@ confirmed that execution reached the entry point. It occurred before any
 artifact assertions ran, so the reviewer checked those assertions by source
 inspection. The review record is
 `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/16.md:47–49`.
+
+## Verifying artifact preservation on collision
+
+```sh
+go test -count=1 -v -run '^TestReportCollisionPreservesArtifacts$' ./internal/report
+```
+
+`TestReportCollisionPreservesArtifacts` uses the fixed run name `test-metrics`
+and timestamp `20261220-120000`. It creates that destination under
+`t.TempDir()` and seeds three distinct byte sequences in `answers.jsonl`,
+`summary.json`, and `report.md`. It calls the real `report.Write` on the same
+directory with synthetic outcomes that would produce different content.
+The test requires `errors.Is(err, fs.ErrExist)`, then rereads all three files
+and uses `bytes.Equal` to compare each with its original bytes.
+[`internal/report/collision_test.go` at `00e2a80`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/report/collision_test.go#L13-L45).
+
+The writer reserves every artifact name using exclusive creation (`O_EXCL`)
+before writing any bytes. On error, cleanup removes only files created by
+that call, preserving existing files at the destination.
+[`internal/report/report.go:68–95` at `00e2a80`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/report/report.go#L68-L95).
 
 The schema and metric definitions live in the metrics contract. The duration
 note covers elapsed time at the runner-to-report boundary.
