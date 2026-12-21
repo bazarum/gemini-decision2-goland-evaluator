@@ -3,6 +3,8 @@ name: api-responses
 description: Consultar al interpretar respuestas, tokens, versiones y errores de System One y Google Decisions.
 metadata:
   tipo: decision
+commit: 00e2a80
+last_sync: 2026-12-21T06:16:02Z
 ---
 
 ## Pregunta investigada
@@ -137,8 +139,8 @@ decimales desde cero como claves de `probabilities` y `legend` en
 ```
 
 `usage.total_input_tokens` y `usage.total_output_tokens` se traducen a
-`usage.input_tokens` y `usage.output_tokens` del evaluador. Decision 2
-siempre devuelve cero tokens de salida. `total_tokens` es el total y
+`usage.input_tokens` y `usage.output_tokens` del evaluador. El ejemplo
+publicado declara cero tokens de salida. `total_tokens` es el total y
 `input_tokens_by_modality` desglosa la entrada en objetos con
 `modality` (cadena) y `tokens` (entero). El contrato normalizado
 conserva los dos contadores principales. La respuesta publicada carece de
@@ -220,6 +222,30 @@ se recalcula con la distribución. `Response.Model` es la clave de catálogo.
 [Tipos](../../internal/decision/types.go),
 [confianza](../../internal/decision/confidence.go),
 [contrato de modelos](../spec/decision-models.md).
+
+Both adapters decode each token count as an optional integer and pass
+the two values to `reportedUsage`. An explicit nonnegative count is
+available, including `0`. An omitted field, JSON `null`, or a negative
+count sets `InputUnknown` or `OutputUnknown` for that direction only.
+[Normalized usage at `00e2a80`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/decision/types.go#L56-L74),
+[System One adapter](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/decision/typesafe.go#L220-L249),
+[Google Decisions adapter](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/decision/google.go#L165-L212).
+
+On a successful probe, `evaluator check` prints `input_tokens=<count>`
+and `output_tokens=<count>` independently when each count is available.
+It prints an explicit zero and omits the field for an unavailable count.
+[Probe output at `00e2a80`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/check.go#L82-L88).
+
+The compiled CLI trial used a successful response with zero input tokens
+and the output count omitted. The answered attempt in `answers.jsonl`
+recorded `input_tokens: 0` and `output_tokens: null`. In `summary.json`,
+both the target and its tag breakdown recorded `tokens.input` as `0`
+and `tokens.output` as `null`. Each aggregate sums input and output
+separately across answered attempts. An unavailable count makes the
+total `null` for its direction. [Attempt trace at `00e2a80`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/report/answers.go#L74-L95),
+[target and tag breakdown](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/report/metrics.go#L113-L139),
+[token accumulation](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/report/metrics.go#L188-L196),
+[unavailable counts in totals](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/report/metrics.go#L256-L262).
 
 La señal específica del cuerpo tiene prioridad sobre el estado genérico.
 Se conserva el estado HTTP y, cuando existe, el código de proveedor
