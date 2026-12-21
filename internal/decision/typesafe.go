@@ -53,7 +53,7 @@ func (p *typeSafe) Decide(ctx context.Context, model string, req Request) (Respo
 		}
 	}
 
-	if !p.provider.Local && p.provider.APIKeyEnv == "" {
+	if p.provider.RequiresAPIKey() && p.provider.APIKeyEnv == "" {
 		return Response{}, &Error{Class: ClassAuth, Err: errors.New("missing api_key_env for System One provider")}
 	}
 	key, err := p.provider.APIKey()
@@ -221,7 +221,10 @@ func decodeTypeSafeResponse(body []byte, questions []Question) (Response, error)
 	var wire struct {
 		Model   string                    `json:"model"`
 		Answers map[string]typeSafeAnswer `json:"answers"`
-		Usage   Usage                     `json:"usage"`
+		Usage   struct {
+			InputTokens  *int `json:"input_tokens"`
+			OutputTokens *int `json:"output_tokens"`
+		} `json:"usage"`
 	}
 	if err := json.Unmarshal(body, &wire); err != nil {
 		return Response{}, errors.New("invalid System One response JSON")
@@ -243,7 +246,7 @@ func decodeTypeSafeResponse(body []byte, questions []Question) (Response, error)
 		}
 		answers[q.ID] = answer
 	}
-	return Response{ProviderModel: wire.Model, Usage: wire.Usage, Answers: answers}, nil
+	return Response{ProviderModel: wire.Model, Usage: reportedUsage(wire.Usage.InputTokens, wire.Usage.OutputTokens), Answers: answers}, nil
 }
 
 func normalizeTypeSafeAnswer(q Question, wire typeSafeAnswer) (Answer, error) {

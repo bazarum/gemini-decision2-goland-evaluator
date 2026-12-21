@@ -2,9 +2,9 @@
 // (local or remote), with fallback lists, and measures whether they are right.
 //
 //	evaluator config   [-decisions F] [-eval F]   validate and show the configuration
-//	evaluator dataset  [-eval F]                  validate the dataset
+//	evaluator dataset  [-decisions F] [-eval F]   validate the dataset
 //	evaluator check    [-decisions F] [-eval F] [target]   probe each selected model
-//	evaluator run      [-decisions F] [-eval F]   prepare the evaluation
+//	evaluator run      [-decisions F] [-eval F]   run the evaluation
 package main
 
 import (
@@ -14,27 +14,48 @@ import (
 
 	"github.com/juantomas/decision-evaluator/internal/config"
 	"github.com/juantomas/decision-evaluator/internal/dataset"
-	"github.com/juantomas/decision-evaluator/internal/decision"
 	"github.com/juantomas/decision-evaluator/internal/exitcode"
-	"github.com/juantomas/decision-evaluator/internal/report"
-	"github.com/juantomas/decision-evaluator/internal/runner"
 )
+
+const usage = `Usage:
+  evaluator config  [-decisions F] [-eval F]           Validate both TOML files
+  evaluator dataset [-decisions F] [-eval F]           Validate the JSONL dataset
+  evaluator check   [-decisions F] [-eval F] [target]  Probe each selected model
+  evaluator run     [-decisions F] [-eval F]           Run the evaluation and write reports
+
+With a target, check selects a model or list from the catalog.
+Without a target, check probes the models selected by the evaluation.
+Defaults are configs/decisions.toml and configs/evaluation.toml.`
 
 func main() { os.Exit(int(run(os.Args[1:]))) }
 
 func run(args []string) exitcode.Code {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: evaluator <config|dataset|check|run> [flags] [target]")
+		fmt.Fprintln(os.Stderr, usage)
 		return exitcode.Usage
 	}
+	switch args[0] {
+	case "-h", "--help", "help":
+		fmt.Println(usage)
+		return exitcode.Success
+	case "config", "dataset", "check", "run":
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n", args[0])
+		return exitcode.Usage
+	}
+
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), usage)
+		fs.PrintDefaults()
+	}
 	decPath := fs.String("decisions", "configs/decisions.toml", "catalog of providers, models and fallback lists")
 	evalPath := fs.String("eval", "configs/evaluation.toml", "evaluation definition")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitcode.Usage
 	}
-	if args[0] == "check" && fs.NArg() > 1 {
-		fmt.Fprintln(os.Stderr, "usage: evaluator check [-decisions F] [-eval F] [target]")
+	if fs.NArg() > 1 || (args[0] != "check" && fs.NArg() != 0) {
+		fs.Usage()
 		return exitcode.Usage
 	}
 	d, err := config.LoadDecisions(*decPath)
@@ -73,43 +94,6 @@ func run(args []string) exitcode.Code {
 		return checkTargets(d, e.Targets)
 	case "run":
 		return runEvaluation(d, e)
-	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\n", args[0])
-		return exitcode.Usage
 	}
-}
-
-func runEvaluation(d *config.Decisions, e *config.Evaluation) exitcode.Code {
-	targets := make([]runner.Target, 0, len(e.Targets))
-	for _, name := range e.Targets {
-		models, err := d.Resolve(name)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return exitcode.Config
-		}
-		chain := decision.Chain{Targets: make([]decision.Target, 0, len(models))}
-		for _, model := range models {
-			target, err := decision.TargetFromResolved(model)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				return exitcode.Config
-			}
-			chain.Targets = append(chain.Targets, target)
-		}
-		targets = append(targets, runner.Target{Name: name, Chain: chain})
-	}
-	items, err := dataset.Load(e.Run.Dataset)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return exitcode.Config
-	}
-	// Prepare the runner targets and report input for the CLI stub.
-	_ = targets
-	_ = report.Input{Evaluation: *e, Decisions: d, Items: items}
-	return notImplemented()
-}
-
-func notImplemented() exitcode.Code {
-	fmt.Fprintln(os.Stderr, "not implemented")
-	return exitcode.Internal
+	return exitcode.Usage
 }

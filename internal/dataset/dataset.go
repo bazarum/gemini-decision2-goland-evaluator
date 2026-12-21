@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 
@@ -52,6 +53,10 @@ func Load(path string) ([]Item, error) {
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&it); err != nil {
 			errs = append(errs, fmt.Errorf("line %d: %w", n, err))
+			continue
+		}
+		if err := dec.Decode(new(json.RawMessage)); err != io.EOF {
+			errs = append(errs, fmt.Errorf("line %d: expected exactly one JSON object", n))
 			continue
 		}
 		if it.Question.ID == "" {

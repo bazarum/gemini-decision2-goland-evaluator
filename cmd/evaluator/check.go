@@ -21,7 +21,7 @@ func checkTargets(d *config.Decisions, names []string) exitcode.Code {
 			{ID: "check", Kind: decision.KindNoul, Instructions: "Does 2 + 2 equal 4?"},
 		},
 	}
-	code := exitcode.Success
+	var selected []config.Resolved
 	for _, name := range names {
 		models, err := d.Resolve(name)
 		if err != nil {
@@ -29,15 +29,23 @@ func checkTargets(d *config.Decisions, names []string) exitcode.Code {
 			return exitcode.Config
 		}
 		for _, model := range models {
-			target, err := decision.TargetFromResolved(model)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
+			if model.Provider.RequiresAPIKey() && model.Provider.APIKeyEnv == "" {
+				fmt.Fprintf(os.Stderr, "provider %s requires api_key_env\n", model.ProviderName)
 				return exitcode.Config
 			}
-			outcome := probeModel(target, model.Provider, probe)
-			if code == exitcode.Success || outcome == exitcode.Environment {
-				code = outcome
-			}
+		}
+		selected = append(selected, models...)
+	}
+	code := exitcode.Success
+	for _, model := range selected {
+		target, err := decision.TargetFromResolved(model)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return exitcode.Config
+		}
+		outcome := probeModel(target, model.Provider, probe)
+		if code == exitcode.Success || outcome == exitcode.Environment {
+			code = outcome
 		}
 	}
 	return code
@@ -67,14 +75,18 @@ func probeModel(target decision.Target, provider config.Provider, probe decision
 	response := result.Response
 	fmt.Print(" ok")
 	if version := response.ProviderModel; version != "" {
-		// A provider could echo the credential in its version field.
-		if key, _ := provider.APIKey(); key != "" {
-			version = strings.ReplaceAll(version, key, "[redacted]")
+		if key, _ := provider.APIKey(); key == "" || !strings.Contains(version, key) {
+			fmt.Printf(" version=%s", probeField(version))
 		}
-		fmt.Printf(" version=%s", probeField(version))
 	}
-	fmt.Printf(" latency=%s input_tokens=%d output_tokens=%d\n",
-		response.Latency, response.Usage.InputTokens, response.Usage.OutputTokens)
+	fmt.Printf(" latency=%s", response.Latency)
+	if !response.Usage.InputUnknown {
+		fmt.Printf(" input_tokens=%d", response.Usage.InputTokens)
+	}
+	if !response.Usage.OutputUnknown {
+		fmt.Printf(" output_tokens=%d", response.Usage.OutputTokens)
+	}
+	fmt.Println()
 	return exitcode.Success
 }
 

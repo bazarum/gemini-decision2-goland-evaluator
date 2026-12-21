@@ -167,8 +167,8 @@ func decodeGoogleResponse(body []byte, questions []Question) (Response, error) {
 		ModelVersion string                    `json:"modelVersion"`
 		Answers      map[string]typeSafeAnswer `json:"answers"`
 		Usage        struct {
-			InputTokens  int `json:"total_input_tokens"`
-			OutputTokens int `json:"total_output_tokens"`
+			InputTokens  *int `json:"total_input_tokens"`
+			OutputTokens *int `json:"total_output_tokens"`
 		} `json:"usage"`
 	}
 	if err := json.Unmarshal(body, &wire); err != nil {
@@ -209,7 +209,7 @@ func decodeGoogleResponse(body []byte, questions []Question) (Response, error) {
 	return Response{
 		ProviderModel: wire.ModelVersion,
 		Answers:       answers,
-		Usage:         Usage{InputTokens: wire.Usage.InputTokens, OutputTokens: wire.Usage.OutputTokens},
+		Usage:         reportedUsage(wire.Usage.InputTokens, wire.Usage.OutputTokens),
 	}, nil
 }
 

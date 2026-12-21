@@ -11,7 +11,7 @@ type Class string
 
 const (
 	ClassInvalid      Class = "invalid"       // malformed request: no retry, no model switch
-	ClassAuth         Class = "auth"          // missing or rejected key: configuration error
+	ClassAuth         Class = "auth"          // missing or rejected credentials: stop the chain
 	ClassSafety       Class = "safety"        // safety block (Google): no retry
 	ClassContext      Class = "context"       // does not fit: next model
 	ClassModelMissing Class = "model_missing" // e.g. Ollama 404 for a model not pulled: next model

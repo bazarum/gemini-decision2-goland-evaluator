@@ -53,10 +53,25 @@ type Answer struct {
 	ProviderConfidence *float64           `json:"provider_confidence,omitempty"`
 }
 
-// Usage holds the tokens reported by the provider.
+// Usage holds token counts and records unavailable counts separately from zero.
 type Usage struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
+	InputTokens   int  `json:"input_tokens"`
+	OutputTokens  int  `json:"output_tokens"`
+	InputUnknown  bool `json:"-"`
+	OutputUnknown bool `json:"-"`
+}
+
+func reportedUsage(input, output *int) Usage {
+	var usage Usage
+	usage.InputUnknown = input == nil || *input < 0
+	usage.OutputUnknown = output == nil || *output < 0
+	if !usage.InputUnknown {
+		usage.InputTokens = *input
+	}
+	if !usage.OutputUnknown {
+		usage.OutputTokens = *output
+	}
+	return usage
 }
 
 // Response is one model's answer to a whole Request.

@@ -1,86 +1,90 @@
 # Public interface of `evaluator`
 
-| Command | What it does | Output | Exit |
+| Command | What it does | Output | Exit codes |
 |---|---|---|---|
-| `evaluator config [-decisions F] [-eval F]` | Validates both TOML files and shows each resolved target | stdout | 0, 4 |
-| `evaluator dataset [-eval F]` | Validates the JSONL at `run.dataset` | stdout | 0, 4 |
-| `evaluator check [-decisions F] [-eval F] [target]` | Probes each selected model before `run`. Resolves an explicit target as a model or list in the `decisions.toml` catalog. With no argument, selects the names in `evaluation.toml`'s `targets` and resolves them in the same catalog. | stdout, one line per model | Future contract (`0`, `1`, `2`, `4`, `5`). Planned stub (`8` for a valid selection). |
-| `evaluator run [-decisions F] [-eval F]` | Runs the JSONL dataset against each configured target | `results/<run.name>/<YYYYMMDD-HHMMSS>/` by default | 0, 1, 4, 5 |
+| `evaluator config [-decisions F] [-eval F]` | Validates both TOML files and shows each resolved target | stdout | 0, 2, 4 |
+| `evaluator dataset [-decisions F] [-eval F]` | Validates the JSONL at `run.dataset` | stdout | 0, 2, 4 |
+| `evaluator check [-decisions F] [-eval F] [target]` | Probes each selected model independently | stdout, one line per probe | 0, 1, 2, 4, 5 |
+| `evaluator run [-decisions F] [-eval F]` | Runs the JSONL dataset against each configured target | `<run.output_dir>/<run.name>/<YYYYMMDD-HHMMSS>/` | 0, 1, 2, 4, 5 |
 
-Defaults: `-decisions configs/decisions.toml`, `-eval configs/evaluation.toml`.
+`-decisions` selects the provider, model, and fallback catalog and defaults to
+`configs/decisions.toml`. `-eval` selects the evaluation TOML and defaults to
+`configs/evaluation.toml`. Pass flags before the optional `check` target.
+Use `evaluator --help` to list commands and flags.
 
-## `evaluator check [-decisions F] [-eval F] [target]`
+## `evaluator check [target]`
 
-An explicit `target` resolves to a model or a list in the `decisions.toml`
-catalog. With no argument, `check` selects the names in `evaluation.toml`'s
-`targets` and resolves each name in that same catalog. The shipped catalog
-defines `private` as a valid explicit target. It is a `local_only` list with
-`nimble` as its sole model. The default `targets` include `nimble` and omit
-`private`.
+An explicit target resolves a model or list directly in the catalog. With no
+argument, `check` resolves the evaluation TOML's `targets` in that same
+catalog. For example, the shipped catalog defines `private` as a local-only
+list with `nimble` as its sole model.
 
-Under the future contract, `check` uses a minimal, independent `noul` probe for
-each selected model to verify that it responds before `run`. The `local_only`
-policy prevents cloud calls. Each permitted retry stays on the same model, with
-no fallback. `check` neither creates nor modifies files in `results/`.
+```sh
+evaluator check private
+evaluator check -decisions catalog.toml -eval evaluation.toml
+```
 
-When a provider requires an API key, the adapter reads it at call time from the
-environment variable named by `api_key_env` and keeps the value secret.
+`check` asks each selected model a minimal `noul` question. Each model has its
+own probe and retries. Retries stay on the model being probed. The check
+respects the catalog's local and cloud policy and makes no writes to
+`results/`.
 
-Stdout contains one line per model with the model's catalog key, provider and
-model identifier, the version when reported by the provider, latency, input
-and output token counts, and the outcome (`ok` or the error class). Token counts
-come from the provider's usage report when available.
-
-| Exit code | Meaning under the future contract |
-|---|---|
-| `0` | All selected models responded. |
-| `1` | At least one model failed to respond after the permitted attempts. |
-| `2` | Incorrect command usage. |
-| `4` | Invalid configuration or unknown target. |
-| `5` | Incomplete environment, for example when a variable named by `api_key_env` is missing. |
-
-The planned CLI skeleton resolves the configuration and target selection,
-then returns `8` when a valid selection reaches the stub. The current CLI
-returns `2` for `check` as an unknown command.
-
-For example, invoking `./evaluator check nimble` with the compiled binary under
-the future contract would produce this single stdout line and exit with `0`.
+Each stdout line gives the model's catalog key, provider and configured model
+ID, the outcome (`ok` or an error class), and latency. A successful probe also
+prints the provider-reported version and each token count when available.
 
 ```text
 nimble ollama-local/nimble:9b-q4_K_M ok version=nimble:9b-q4_K_M latency=860ms input_tokens=95 output_tokens=1
 ```
 
+| Exit code | Meaning |
+|---|---|
+| `0` | All selected models answered. |
+| `1` | At least one model failed to answer after its permitted attempts. |
+| `2` | Incorrect command usage. |
+| `4` | Invalid configuration or unknown target. |
+| `5` | Incomplete environment, for example an unset or empty API key variable. |
+
 ## `evaluator run`
 
-`-decisions` selects the provider, model, and fallback list catalog. `-eval` selects
-the evaluation configuration, including the JSONL file at `run.dataset` and the
-targets to evaluate. Each target is a single model or an ordered fallback list.
+```sh
+evaluator run
+evaluator run -decisions catalog.toml -eval evaluation.toml
+```
 
-Each target processes up to `run.concurrency` items in parallel (default `4`).
-`run.timeout` caps the total time per item for that target, including retries and
-fallback attempts (default `2m`).
+The evaluation reads `run.dataset` and processes targets in configuration
+order. Each target is a single model or an ordered fallback list.
+Up to `run.concurrency` items run in parallel per target (default `4`).
+`run.timeout` caps the time from when each item starts on a target and includes
+attempts, retry delays, and fallback (default `2m`). Answers of any confidence
+complete the pair.
 
-`run.output_dir` defaults to `results`. The run writes these files under
-`results/<run.name>/<YYYYMMDD-HHMMSS>/` when using that default.
+The output root defaults to `results`. Runs that exit with `0` or `1` write
+the following files under `<run.output_dir>/<run.name>/<YYYYMMDD-HHMMSS>/`.
 
-- `answers.jsonl` stores one line per item × target with the normalized answer,
-  its distribution and confidence, whether it was correct, the model that
-  answered, and the attempt trace. It identifies the item by ID, for example
-  `item-01`.
-- `summary.json` contains metrics per target and per tag.
-- `report.md` presents metrics in Markdown tables for comparison.
+- `answers.jsonl` contains one row per item and target, ordered by target
+  and then dataset position. It includes the normalized answer and
+  correctness or the terminal error class, plus the ordered attempt trace.
+- `summary.json` records effective scoring, routing, and pricing settings
+  along with metrics by target and tag.
+- `report.md` renders the summary as comparison tables.
 
-Run outputs omit the context sent to the model and all API key values. Logs
-and error messages also omit API key values.
+The artifacts omit item context, instructions, notes, headers, API keys, and
+free-text error messages. Stdout and stderr omit API key values. If a bundle
+already exists at the chosen timestamp, `run` exits with `5` and preserves it.
+See the [metrics specification](../spec/metrics.md) for the artifact schema and
+formulas.
 
-If a required API key is unavailable because the environment variable named
-by `api_key_env` is unset or empty, `run` fails with exit code `5`. The error
-identifies the variable by name, for example
-`missing environment variable GEMINI_API_KEY`.
+Before sending requests, `run` checks credentials for the selected providers.
+A required but undeclared `api_key_env` is a configuration error. If a declared
+variable is unset or empty, the diagnostic names the variable, for example
+`missing environment variable GEMINI_API_KEY`. An HTTP authentication rejection
+is an `auth` failure for the affected pair.
 
 | Exit code | Meaning |
 |---|---|
-| `0` | The evaluation completed successfully. |
-| `1` | The evaluation finished with at least one item that received no answer from any model in its target. |
-| `4` | The configuration is invalid. |
-| `5` | The environment is incomplete, for example when an environment variable named by `api_key_env` is missing. |
+| `0` | Every item and target pair received an answer. |
+| `1` | At least one item and target pair received no answer. |
+| `2` | Incorrect command usage. |
+| `4` | Invalid configuration or dataset, including a missing required `api_key_env` declaration. |
+| `5` | The environment prevented execution or writing the artifacts. |

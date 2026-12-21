@@ -43,11 +43,10 @@ func DefaultBackoff(try int, retryAfter time.Duration) time.Duration {
 	if retryAfter > 0 {
 		return retryAfter
 	}
-	d := 500 * time.Millisecond << (try - 1)
-	if d > 10*time.Second {
-		d = 10 * time.Second
+	if try > 5 {
+		return 10 * time.Second
 	}
-	return d
+	return 500 * time.Millisecond << (try - 1)
 }
 
 // Chain applies a simple fallback over an ordered list of models:
@@ -90,6 +89,9 @@ func (c Chain) Decide(ctx context.Context, req Request) (Result, error) {
 				case <-time.After(backoff(try, ra)):
 				}
 			}
+			if err := ctx.Err(); err != nil {
+				return res, err
+			}
 			resp, err := call(ctx, t, req)
 			a := Attempt{Model: t.Name, Try: try, Latency: resp.Latency}
 			if err == nil {
@@ -125,5 +127,8 @@ func call(ctx context.Context, t Target, req Request) (Response, error) {
 	start := time.Now()
 	resp, err := t.Impl.Decide(ctx, t.Model, req)
 	resp.Latency = time.Since(start)
+	if err == nil {
+		err = ctx.Err()
+	}
 	return resp, err
 }

@@ -3,6 +3,8 @@ package runner
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"time"
 
 	"github.com/juantomas/decision-evaluator/internal/dataset"
@@ -39,5 +41,51 @@ type Outcome struct {
 // Execute uses Options.Backoff when provided and returns outcomes in input
 // target order, then in input item order within each target.
 func Execute(ctx context.Context, items []dataset.Item, targets []Target, opts Options) ([]Outcome, error) {
-	panic("not implemented")
+	if opts.Concurrency < 1 {
+		return nil, errors.New("runner: concurrency must be at least one")
+	}
+	outcomes := make([]Outcome, len(targets)*len(items))
+	slots := make(chan struct{}, min(opts.Concurrency, len(items)))
+	var active sync.WaitGroup
+	index := 0
+dispatch:
+	for _, target := range targets {
+		if opts.Backoff != nil {
+			target.Chain.Backoff = opts.Backoff
+		}
+		for _, item := range items {
+			select {
+			case <-ctx.Done():
+				break dispatch
+			case slots <- struct{}{}:
+			}
+			if ctx.Err() != nil {
+				<-slots
+				break dispatch
+			}
+			outcome := &outcomes[index]
+			index++
+			active.Go(func() {
+				defer func() { <-slots }()
+				*outcome = executePair(ctx, target, item, opts.Timeout)
+			})
+		}
+		active.Wait()
+	}
+	active.Wait()
+	return outcomes[:index], ctx.Err()
+}
+
+func executePair(ctx context.Context, target Target, item dataset.Item, timeout time.Duration) Outcome {
+	start := time.Now()
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	result, err := target.Chain.Decide(ctx, decision.Request{
+		State: item.Context, Questions: []decision.Question{item.Question},
+	})
+	duration := time.Since(start)
+	return Outcome{ItemID: item.ID, Target: target.Name, Result: result, Err: err, Duration: &duration}
 }

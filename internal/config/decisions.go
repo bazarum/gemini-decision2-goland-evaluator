@@ -6,6 +6,8 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
+	"net/url"
 	"os"
 	"sort"
 	"time"
@@ -76,11 +78,18 @@ func (d *Decisions) Validate() error {
 		}
 		if p.BaseURL == "" {
 			errs = append(errs, fmt.Errorf("providers.%s: missing base_url", name))
+		} else if base, err := url.Parse(p.BaseURL); err != nil || base.Host == "" || (base.Scheme != "http" && base.Scheme != "https") {
+			errs = append(errs, fmt.Errorf("providers.%s: base_url must be an HTTP or HTTPS URL", name))
 		}
 		if p.Timeout != "" {
-			if _, err := time.ParseDuration(p.Timeout); err != nil {
+			if timeout, err := time.ParseDuration(p.Timeout); err != nil {
 				errs = append(errs, fmt.Errorf("providers.%s: timeout: %w", name, err))
+			} else if timeout < 0 {
+				errs = append(errs, fmt.Errorf("providers.%s: timeout must be nonnegative", name))
 			}
+		}
+		if p.Retries != nil && *p.Retries < 0 {
+			errs = append(errs, fmt.Errorf("providers.%s: retries must be nonnegative", name))
 		}
 	}
 	for _, name := range sortedKeys(d.Models) {
@@ -91,6 +100,12 @@ func (d *Decisions) Validate() error {
 		if m.Model == "" {
 			errs = append(errs, fmt.Errorf("models.%s: missing model", name))
 		}
+		for _, price := range []float64{m.PriceInputEUR, m.PriceOutputEUR} {
+			if math.IsNaN(price) || math.IsInf(price, 0) || price < 0 {
+				errs = append(errs, fmt.Errorf("models.%s: prices must be finite and nonnegative", name))
+				break
+			}
+		}
 		if _, ok := d.Fallback[name]; ok {
 			errs = append(errs, fmt.Errorf("models.%s: name clashes with a fallback list", name))
 		}
@@ -100,7 +115,7 @@ func (d *Decisions) Validate() error {
 		if len(l.Models) == 0 {
 			errs = append(errs, fmt.Errorf("fallback.%s: empty list", name))
 		}
-		if l.MinConfidence < 0 || l.MinConfidence > 1 {
+		if math.IsNaN(l.MinConfidence) || l.MinConfidence < 0 || l.MinConfidence > 1 {
 			errs = append(errs, fmt.Errorf("fallback.%s: min_confidence outside 0..1", name))
 		}
 		var local, cloud int
@@ -160,6 +175,11 @@ func (d *Decisions) Resolve(name string) ([]Resolved, error) {
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// RequiresAPIKey reports whether the adapter requires an API key declaration.
+func (p Provider) RequiresAPIKey() bool {
+	return p.API == APIGoogle || !p.Local
 }
 
 // APIKey reads the key from the environment at call time. The error names the variable, never the value.
