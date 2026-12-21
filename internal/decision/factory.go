@@ -11,7 +11,7 @@ func TargetFromResolved(r config.Resolved) (Target, error) {
 	var impl Provider
 	switch r.Provider.API {
 	case config.APITypeSafe:
-		impl = NewTypeSafe(r.Provider)
+		impl = newTypeSafe(r.Provider, r.Model.MaxInputTokens)
 	case config.APIGoogle:
 		impl = NewGoogle(r.Provider)
 	default:

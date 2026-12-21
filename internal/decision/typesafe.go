@@ -18,7 +18,8 @@ import (
 )
 
 type typeSafe struct {
-	provider config.Provider
+	provider       config.Provider
+	maxInputTokens int
 }
 
 var typeSafeHTTPClient = &http.Client{
@@ -28,13 +29,28 @@ var typeSafeHTTPClient = &http.Client{
 
 // NewTypeSafe creates the adapter for the TypeSafe SystemOne API.
 func NewTypeSafe(provider config.Provider) Provider {
-	return &typeSafe{provider: provider}
+	return newTypeSafe(provider, 0)
+}
+
+func newTypeSafe(provider config.Provider, maxInputTokens int) *typeSafe {
+	return &typeSafe{provider: provider, maxInputTokens: maxInputTokens}
 }
 
 func (p *typeSafe) Decide(ctx context.Context, model string, req Request) (Response, error) {
 	body, err := encodeTypeSafeRequest(model, req)
 	if err != nil {
 		return Response{}, &Error{Class: ClassInvalid, Err: err}
+	}
+	if p.maxInputTokens > 0 {
+		// Estimate one token per four JSON bytes, rounded up. The body includes
+		// the shared state, instructions, and criteria for every question.
+		estimatedTokens := (len(body)-1)/4 + 1
+		if estimatedTokens > p.maxInputTokens {
+			return Response{}, &Error{
+				Class: ClassContext,
+				Err:   fmt.Errorf("estimated System One input of %d tokens exceeds configured limit of %d", estimatedTokens, p.maxInputTokens),
+			}
+		}
 	}
 
 	if !p.provider.Local && p.provider.APIKeyEnv == "" {
