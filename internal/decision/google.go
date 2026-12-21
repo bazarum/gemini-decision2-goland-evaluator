@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -271,24 +272,29 @@ func googleErrorClass(status int, code, message, model string) Class {
 	}
 }
 
+var googleTokenCountLimit = regexp.MustCompile(`\b[0-9][0-9,]* tokens?,?\s+but (?:the )?(?:maximum|limit) is [0-9]`)
+
 func googleContextLimit(message string) bool {
 	if !strings.Contains(message, "token") && !strings.Contains(message, "context length") && !strings.Contains(message, "context window") {
 		return false
 	}
 	return strings.Contains(message, "exceed") || strings.Contains(message, "too many tokens") ||
-		strings.Contains(message, "too long") || strings.Contains(message, "over the limit")
+		strings.Contains(message, "too long") || strings.Contains(message, "over the limit") ||
+		googleTokenCountLimit.MatchString(message)
 }
 
+var googleMissingModelName = regexp.MustCompile(`(?:^|[\s(\[])['"]?([[:alnum:]_./:@-]+)['"]?\s+(?:not found|is not found|was not found|does not exist|is unavailable|is not available)\b`)
+
 func googleModelMissing(message, model string) bool {
-	if typeSafeMissingModel(message, model) {
-		return true
+	model = strings.TrimPrefix(model, "models/")
+	fields := strings.Fields(message)
+	if len(fields) >= 3 && fields[0] == "unknown" && strings.TrimSuffix(fields[1], ":") == "model" {
+		name := strings.Trim(fields[2], `"'.,`)
+		return strings.TrimPrefix(name, "models/") == model
 	}
-	for _, name := range []string{model, "'" + model + "'", `"` + model + `"`} {
-		// A resource name such as "models/<id>" also ends with the model ID.
-		for _, suffix := range []string{" not found", " is not found", " was not found", " does not exist", " is unavailable", " is not available"} {
-			if strings.Contains(message, name+suffix) {
-				return true
-			}
+	for _, match := range googleMissingModelName.FindAllStringSubmatch(message, -1) {
+		if strings.TrimPrefix(match[1], "models/") == model {
+			return true
 		}
 	}
 	return false
