@@ -191,6 +191,25 @@ cuerpos de esos otros errores. [Errores de Interactions](https://aistudio.google
 | 429 `rate_limit_exceeded`, `quota_exceeded` o `too_many_requests` | `rate_limit` |
 | 500 `api_error`, 503 `service_unavailable`, 504 `deadline_exceeded` u otros 5xx | `overloaded` como regla general del evaluador |
 
+These synthetic responses illustrate how the local `google-decisions`
+adapter classifies two HTTP 400 errors with `error.code` set to
+`invalid_request`.
+
+- `Maximum context length is 262144 tokens. The input contains 262145 tokens.`
+  yields `context` because the reported input exceeds the context limit.
+- `Question 'token' exceeds the maximum number of options.` yields `invalid`
+  because the exceeded limit applies to options. `token` is the question name.
+
+[Adapter classifier at `68b92a5`, `internal/decision/google.go:234–316`](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/68b92a59441787df54ab01acce81424e4ec35716/internal/decision/google.go#L234-L316).
+
+For a generic HTTP 404, the adapter compares the full model identifier in
+the missing-model message with the requested identifier after stripping the
+optional `models/` prefix from both. With `gemini-decision-2` requested,
+`models/gemini-decision-2 not found` yields `model_missing`, while
+`models/custom-gemini-decision-2 not found` names a different model and
+yields `invalid`.
+[Model identifier matching change at `192eb77`](https://github.com/bazarum/gemini-decision2-goland-evaluator/commit/192eb7701255eaf090289542ff3513f735e3f5af).
+
 ### Normalización y efecto en el fallback
 
 `type` pasa a `Answer.Kind`. Se conservan el valor y la distribución
