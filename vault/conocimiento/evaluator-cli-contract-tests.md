@@ -3,6 +3,8 @@ name: evaluator-cli-contract-tests
 description: Consult this entry when adding black-box evaluator tests or diagnosing their failures.
 metadata:
   tipo: metodologia
+commit: 00e2a80
+last_sync: 2026-12-21T06:15:40Z
 ---
 
 # Black-box tests for the evaluator CLI
@@ -90,6 +92,20 @@ partial and unexpected files on failure. Leak diagnostics identify the stream,
 file, or path scan and the environment variable name without printing the
 credential value.
 [Child environment and leak scan at `71e6285`, lines 215–283](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/71e628567e27df7699f09e15c8ccb9cc02b736e3/cmd/evaluator/fallback_e2e_test.go#L215-L283).
+
+## Isolating output destination failures in `run`
+
+`TestEvaluatorRunOutputDirIsFile` sets `run.output_dir` to an existing regular
+file in the case's temporary directory. A valid one-item JSONL dataset, the
+shared TypeSafe `httptest` fixture returning a valid answer, and a dummy
+credential isolate the destination as the failing input. The case invokes the
+compiled binary with `run -decisions catalog.toml -eval evaluacion.toml`
+and requires `errors.As` to find an `*exec.ExitError` whose `ExitCode()` is `5`.
+The CLI runs the evaluation before calling `report.Write`. The regular file
+blocks creation of the run-name and timestamp directories, so the write error
+maps to `exitcode.Environment`.
+[Output destination test at `00e2a80`, lines 13–40](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/run_output_dir_test.go#L13-L40),
+[Run execution and write error handling at `00e2a80`, lines 62–71](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/run.go#L62-L71).
 
 ## Identifying the historical skeleton failure
 
