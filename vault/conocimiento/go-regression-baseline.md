@@ -1,6 +1,6 @@
 ---
 name: go-regression-baseline
-description: Consult this entry to compare Go test failures against a baseline or record an explicitly authorized partial regression before integration.
+description: Consult this entry to compare Go test failures against a baseline or document a staged regression through integration.
 metadata:
   tipo: metodologia
 ---
@@ -125,3 +125,20 @@ unfiltered `go test ./...`, including `TestEvaluatorRunSuccess`, when task 21
 integrated `run`. That requirement is recorded in
 `plan/aaaaa-evaluador-pregunta-a-modelos-de-de/21.md:47–53` and follows the
 project's [canonical task closure checks](../../CLAUDE.md#canonical-commands).
+
+## Full regression after `run` integration at `00e2a80`
+
+On December 21, 2026, task 21 closed the staged regression after `evaluator run`
+was wired through `runner.Execute` and `report.Write` in `00e2a80`.
+[CLI integration](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/cmd/evaluator/run.go#L62-L71),
+[runner](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/runner/runner.go#L43),
+[report writer](https://github.com/bazarum/gemini-decision2-goland-evaluator/blob/00e2a803358511178939dba01e8c343fe17865f9/internal/report/report.go#L27).
+
+The task 21 regression review recorded these exit codes in
+`plan/aaaaa-evaluador-pregunta-a-modelos-de-de/21.md:58–63`.
+
+| Command | Exit code | Result |
+| --- | ---: | --- |
+| `go test ./...` | 0 | All six packages with tests passed. The unfiltered suite included the packages and CLI tests omitted from task 20's partial run. |
+| `go vet ./...` | 0 | No diagnostics. |
+| `go build ./...` | 0 | No diagnostics. |
