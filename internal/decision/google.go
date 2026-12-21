@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -272,15 +273,30 @@ func googleErrorClass(status int, code, message, model string) Class {
 	}
 }
 
-var googleTokenCountLimit = regexp.MustCompile(`\b[0-9][0-9,]* tokens?,?\s+but (?:the )?(?:maximum|limit) is [0-9]`)
+var (
+	googleTokenCountLimit = regexp.MustCompile(`\b[0-9][0-9,]* tokens?,?\s+but (?:the )?(?:maximum|limit) is [0-9]`)
+	googleContextCounts   = regexp.MustCompile(`\bmax(?:imum)? context (?:length|window)(?: size)? is ([0-9][0-9,]*) tokens?\b[.;,]?\s+(?:the )?(?:request|input|prompt) (?:contains|has|uses) ([0-9][0-9,]*) tokens?\b`)
+	// Match the exceeded quantity itself. Structural errors can echo a key
+	// containing "token" alongside the actual question or option limit.
+	googleContextOverflow = regexp.MustCompile(`\b(?:` +
+		`too many (?:input )?tokens|` +
+		`(?:context (?:length|window)|token (?:count|limit))(?: (?:of )?\(?[0-9][0-9,]*\)?)? (?:is |was |has been )?(?:exceeds?|exceeded|too long|over the limit)|` +
+		`exceeds? (?:the )?(?:max(?:imum)? )?(?:context (?:length|window)|(?:input )?token limit|(?:allowed )?(?:number of )?(?:input )?tokens)|` +
+		`(?:input|prompt|request) (?:is )?too long for (?:the )?(?:model's )?context (?:length|window)` +
+		`)\b`)
+)
 
 func googleContextLimit(message string) bool {
-	if !strings.Contains(message, "token") && !strings.Contains(message, "context length") && !strings.Contains(message, "context window") {
+	if googleContextOverflow.MatchString(message) || googleTokenCountLimit.MatchString(message) {
+		return true
+	}
+	counts := googleContextCounts.FindStringSubmatch(message)
+	if counts == nil {
 		return false
 	}
-	return strings.Contains(message, "exceed") || strings.Contains(message, "too many tokens") ||
-		strings.Contains(message, "too long") || strings.Contains(message, "over the limit") ||
-		googleTokenCountLimit.MatchString(message)
+	limit, limitErr := strconv.ParseUint(strings.ReplaceAll(counts[1], ",", ""), 10, 64)
+	actual, actualErr := strconv.ParseUint(strings.ReplaceAll(counts[2], ",", ""), 10, 64)
+	return limitErr == nil && actualErr == nil && actual > limit
 }
 
 var googleMissingModelName = regexp.MustCompile(`(?:^|[\s(\[])['"]?([[:alnum:]_./:@-]+)['"]?\s+(?:not found|is not found|was not found|does not exist|is unavailable|is not available)\b`)
