@@ -1,3 +1,0 @@
-{"id":"min-noul","context":"El pedido 1234 se entregó el 3 de marzo.","question":{"kind":"noul","instructions":"¿Se ha entregado el pedido 1234?"},"expected":"si"}
-{"id":"min-choice","context":"El cliente escribe: 'me han cobrado dos veces la cuota'.","question":{"kind":"choice","instructions":"¿A qué departamento va el ticket?","options":[{"id":"facturacion"},{"id":"soporte_tecnico"},{"id":"ventas"}]},"expected":"facturacion"}
-{"id":"min-score","context":"El servidor de producción no responde y los clientes no pueden pagar.","question":{"kind":"score","instructions":"¿Qué urgencia tiene la incidencia?","levels":["baja","media","alta","critica"]},"expected":"critica"}

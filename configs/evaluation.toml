@@ -1,16 +1,16 @@
-# Una evaluación: qué dataset se ejecuta, contra qué modelos o listas, y cómo se puntúa.
+# One evaluation: which dataset runs, against which models or lists, and how it is scored.
 
-# Cada target es un modelo suelto (sin fallback) o una lista de decisions.toml.
-# Los modelos sueltos sirven para comparar; las listas, para medir el fallback.
-targets = ["jev", "gemini-decision", "nimble", "local-primero"]
+# Each target is a single model (no fallback) or a list from decisions.toml.
+# Single models are for comparison; lists are for measuring the fallback.
+targets = ["jev", "gemini-decision", "nimble", "local-first"]
 
 [run]
-name = "ejemplo"
-dataset = "datasets/ejemplo-minimo.jsonl"
-output_dir = "results"     # se escribe en results/<name>/<fecha>/
-concurrency = 4            # ítems en paralelo por target
-timeout = "2m"             # tope por ítem, reintentos y fallback incluidos
+name = "example"
+dataset = "datasets/example.jsonl"
+output_dir = "results"     # written to results/<name>/<timestamp>/
+concurrency = 4            # items in parallel per target
+timeout = "2m"             # cap per item, retries and fallback included
 
 [scoring]
-thresholds = [0.5, 0.6, 0.7, 0.8, 0.9]   # curva acierto/cobertura por umbral de confianza
-score_tolerance = 0.5                     # score: acierto si |valor - nivel esperado| <= 0,5
+thresholds = [0.5, 0.6, 0.7, 0.8, 0.9]   # accuracy/coverage curve per confidence threshold
+score_tolerance = 0.5                     # score: correct if |value - expected level| <= 0.5

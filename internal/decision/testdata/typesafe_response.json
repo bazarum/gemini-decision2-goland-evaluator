@@ -1,0 +1,9 @@
+{
+  "model": "jev-1.14.0",
+  "answers": {
+    "q0": {"type": "noul", "noul": 0.25},
+    "q1": {"type": "choice", "choice": "billing", "probabilities": {"billing": 0.9, "support": 0.1}, "confidence": 0.53},
+    "q2": {"type": "score", "score": 1.1, "probabilities": {"0": 0.1, "1": 0.7, "2": 0.2}, "legend": {"0": "Any time", "1": "This week", "2": "Today"}, "confidence": 0.27}
+  },
+  "usage": {"input_tokens": 240, "output_tokens": 12}
+}

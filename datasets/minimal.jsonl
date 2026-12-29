@@ -1,0 +1,3 @@
+{"id":"min-noul","context":"Order 1234 was delivered on March 3.","question":{"kind":"noul","instructions":"Has order 1234 been delivered?"},"expected":"yes","tags":["easy"]}
+{"id":"min-choice","context":"The customer writes: 'I was charged the monthly fee twice'.","question":{"kind":"choice","instructions":"Which department should handle the ticket?","options":[{"id":"billing"},{"id":"tech_support"},{"id":"sales"}]},"expected":"billing","tags":["easy"]}
+{"id":"min-score","context":"The production server is not responding and customers cannot pay.","question":{"kind":"score","instructions":"How urgent is the incident?","levels":["low","medium","high","critical"]},"expected":"critical","tags":["easy"]}

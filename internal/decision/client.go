@@ -7,60 +7,59 @@ import (
 	"time"
 )
 
-// Target es un modelo ya resuelto desde el catálogo, listo para llamar.
+// Target is a model resolved from the catalog, ready to call.
 type Target struct {
-	Name     string // clave del catálogo ("jev")
-	Provider string // clave del proveedor ("typesafe")
-	Model    string // id en el proveedor ("jev-1.14.0")
+	Name     string // catalog key ("jev")
+	Provider string // provider key ("typesafe")
+	Model    string // id at the provider ("jev-1.14.0")
 	Impl     Provider
 	Timeout  time.Duration
 	Retries  int
 }
 
-// Attempt registra cada intento, para medir el fallback.
+// Attempt records each try, to measure the fallback.
 type Attempt struct {
 	Model   string        `json:"model"`
 	Try     int           `json:"try"`
-	Class   Class         `json:"class,omitempty"` // vacío si respondió
+	Class   Class         `json:"class,omitempty"` // empty if it answered
 	Error   string        `json:"error,omitempty"`
 	Latency time.Duration `json:"latency"`
 }
 
-// Result es la respuesta final más la traza de intentos.
+// Result is the final response plus the attempt trace.
 type Result struct {
 	Response Response  `json:"response"`
 	Attempts []Attempt `json:"attempts"`
 }
 
-// FellBack indica si respondió un modelo distinto del primero de la lista.
+// FellBack reports whether a model other than the first in the list answered.
 func (r Result) FellBack(first string) bool { return r.Response.Model != first }
 
-// Backoff calcula la espera antes del reintento n (desde 1). Sustituible en tests.
+// Backoff computes the wait before retry n (from 1). Replaceable in tests.
 type Backoff func(try int, retryAfter time.Duration) time.Duration
 
-// DefaultBackoff: retry-after si viene; si no 500ms, 1s, 2s... con tope de 10s.
+// DefaultBackoff uses retry-after if present; otherwise 500ms, 1s, 2s... capped at 10s.
 func DefaultBackoff(try int, retryAfter time.Duration) time.Duration {
 	if retryAfter > 0 {
 		return retryAfter
 	}
-	d := 500 * time.Millisecond << (try - 1)
-	if d > 10*time.Second {
-		d = 10 * time.Second
+	if try > 5 {
+		return 10 * time.Second
 	}
-	return d
+	return 500 * time.Millisecond << (try - 1)
 }
 
-// Chain aplica el fallback simple sobre una lista ordenada de modelos:
+// Chain applies a simple fallback over an ordered list of models:
 //
-//  1. Prueba el primer modelo. Si responde, termina.
-//  2. Errores rate_limit, overloaded o network: reintenta en el mismo modelo
-//     hasta Retries veces con espera; agotados, pasa al siguiente.
-//  3. Errores context o model_missing: pasa al siguiente sin reintentar.
-//  4. Errores invalid, auth o safety: para en seco; otro modelo no lo arreglaría.
-//  5. Si se acaba la lista: ErrAllFailed con la traza.
+//  1. Try the first model. If it answers, done.
+//  2. rate_limit, overloaded or network errors: retry on the same model up to
+//     Retries times with backoff; once exhausted, move to the next model.
+//  3. context or model_missing errors: move to the next model without retrying.
+//  4. invalid, auth or safety errors: stop; another model would not fix it.
+//  5. If the list runs out: ErrAllFailed with the trace.
 //
-// La respuesta es de un solo modelo: todas las preguntas las contesta el mismo.
-// La política local/nube ya la garantizó la validación del catálogo.
+// The response comes from a single model: it answers every question.
+// The local/cloud policy is already enforced by catalog validation.
 type Chain struct {
 	Targets []Target
 	Backoff Backoff
@@ -68,7 +67,7 @@ type Chain struct {
 
 func (c Chain) Decide(ctx context.Context, req Request) (Result, error) {
 	if len(c.Targets) == 0 {
-		return Result{}, fmt.Errorf("decision: lista de modelos vacía")
+		return Result{}, fmt.Errorf("decision: empty model list")
 	}
 	backoff := c.Backoff
 	if backoff == nil {
@@ -90,6 +89,9 @@ func (c Chain) Decide(ctx context.Context, req Request) (Result, error) {
 				case <-time.After(backoff(try, ra)):
 				}
 			}
+			if err := ctx.Err(); err != nil {
+				return res, err
+			}
 			resp, err := call(ctx, t, req)
 			a := Attempt{Model: t.Name, Try: try, Latency: resp.Latency}
 			if err == nil {
@@ -106,10 +108,10 @@ func (c Chain) Decide(ctx context.Context, req Request) (Result, error) {
 				return res, ctx.Err()
 			}
 			if !cls.fallsThrough() {
-				return res, err // invalid, auth, safety: no se cambia de modelo
+				return res, err // invalid, auth, safety: no model switch
 			}
 			if !cls.retryable() {
-				break // context, model_missing: siguiente modelo
+				break // context, model_missing: next model
 			}
 		}
 	}
@@ -125,5 +127,8 @@ func call(ctx context.Context, t Target, req Request) (Response, error) {
 	start := time.Now()
 	resp, err := t.Impl.Decide(ctx, t.Model, req)
 	resp.Latency = time.Since(start)
+	if err == nil {
+		err = ctx.Err()
+	}
 	return resp, err
 }

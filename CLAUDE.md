@@ -1,58 +1,75 @@
-# decision-evaluator: instrucciones del proyecto
+# decision-evaluator: project instructions
 
-App de línea de órdenes en Go que pregunta a **modelos de decisión** (Jev de TypeSafe,
-Gemini Decision 2 de Google y Nimble en Ollama local), con listas de fallback, sobre un
-dataset JSONL, y mide si aciertan. Se desarrolla con `ralph-loop` y `concilio`.
+A Go command-line app that asks **decision models** (TypeSafe Jev, Google Gemini Decision 2
+and Nimble on a local Ollama), with fallback lists, questions from a JSONL dataset, and
+measures whether they answer correctly. It is developed with `ralph-loop` and `concilio`.
 
-## Estado del repositorio
+## Language
 
-Un único módulo Go (`github.com/juantomas/decision-evaluator`).
+**Everything in this project is written in English**: code identifiers, comments, user-facing
+strings, error messages, log lines, tests, TOML comments, datasets (contexts, questions,
+options, levels, notes), README, vault documents and commit messages.
 
-- `cmd/evaluator`: el binario (`config`, `dataset`, `run`).
-- `internal/decision`: contrato normalizado, confianza, clases de error, fallback (`Chain`) y proveedor falso.
-- `internal/config`: carga y valida `decisions.toml` y `evaluation.toml`.
-- `internal/dataset`: lectura y validación del JSONL.
-- `internal/runner`, `internal/report`: ejecución y métricas.
-- `internal/exitcode`: códigos de salida.
-- `configs/`: los dos TOML. `datasets/`: los JSONL. `results/`: salidas, no se versionan.
-- `vault/`: conocimiento del proyecto (`spec/`, `conocimiento/`, `interfaces/`, `planes/`).
+This applies even when a plan, an objective or a skill is written in Spanish: implement what
+it asks, in English. In datasets, `noul` answers are `yes`/`no`, and tags are `easy`, `hard`,
+`false_premise` and `wrong_expected`.
 
-## Reglas de trabajo
+Objective `aaaaa` was written in Spanish before this rule. Its names map to:
+`vault/spec/modelos-de-decision.md` → `vault/spec/decision-models.md`,
+`vault/spec/metricas.md` → `vault/spec/metrics.md`,
+`datasets/ejemplo-minimo.jsonl` → `datasets/minimal.jsonl`,
+`datasets/ejemplo.jsonl` → `datasets/example.jsonl`,
+tags `facil`/`dificil`/`premisa_falsa`/`expected_erroneo` → `easy`/`hard`/`false_premise`/`wrong_expected`,
+`noul` expected `si` → `yes`, fallback lists `nube`/`privado`/`local-primero` → `cloud`/`private`/`local-first`.
 
-- La spec manda: `vault/spec/modelos-de-decision.md` (catálogo, contrato, fallback) y
-  `vault/spec/metricas.md` (salidas y métricas). Si cambia el comportamiento, actualiza la spec en el mismo cambio.
-- La superficie pública del binario (órdenes, flags, salidas) se documenta en
+## Repository layout
+
+A single Go module (`github.com/juantomas/decision-evaluator`).
+
+- `cmd/evaluator`: the binary (`config`, `dataset`, `run`).
+- `internal/decision`: normalized contract, confidence, error classes, fallback (`Chain`) and fake provider.
+- `internal/config`: loads and validates `decisions.toml` and `evaluation.toml`.
+- `internal/dataset`: JSONL reading and validation.
+- `internal/runner`, `internal/report`: execution and metrics.
+- `internal/exitcode`: exit codes.
+- `configs/`: the two TOML files. `datasets/`: JSONL files. `results/`: outputs, not versioned.
+- `vault/`: project knowledge (`spec/`, `conocimiento/`, `interfaces/`, `planes/`).
+
+## Working rules
+
+- The spec rules: `vault/spec/decision-models.md` (catalog, contract, fallback) and
+  `vault/spec/metrics.md` (outputs and metrics). If behaviour changes, update the spec in the same change.
+- The binary's public surface (commands, flags, outputs) is documented in
   `vault/interfaces/evaluator.md`.
-- Un adaptador por API (`typesafe-systemone`, `google-decisions`) dentro de `internal/decision`;
-  el resto del código no sabe qué proveedor hay detrás. Nimble usa el adaptador de TypeSafe con otra `base_url`.
-- **Secretos:** solo `api_key_env` en el TOML. La clave se lee al llamar y nunca se imprime,
-  ni en logs, ni en `answers.jsonl`, ni en errores.
-- **Nunca a la nube sin configurarlo:** una lista `local_only` jamás llama a un proveedor de
-  nube; una lista que mezcla exige `allow_cloud = true`.
-- El fallback solo se activa cuando un modelo **no puede responder**. Una respuesta con poca
-  confianza es un dato, no un fallo.
-- No se guarda el contexto enviado en los resultados, solo el id del ítem.
-- Exit codes desde `internal/exitcode`, misma tabla que ralph: `0 success`, `1 controlled`,
-  `2 usage`, `4 config`, `5 environment`, `7 inconsistent`, `8 internal`. Sin literales en `cmd/`.
-- El plan nunca se sube a git: `plan/` está ignorado. Lo que deba perdurar va a `vault/conocimiento/`.
-- Los objetivos para el concilio viven en `vault/planes/objetivos/`.
+- One adapter per API (`typesafe-systemone`, `google-decisions`) inside `internal/decision`;
+  the rest of the code does not know which provider is behind it. Nimble uses the TypeSafe
+  adapter with a different `base_url`.
+- **Secrets:** only `api_key_env` in TOML. The key is read when calling and never printed:
+  not in logs, not in `answers.jsonl`, not in errors.
+- **Never to the cloud unless configured:** a `local_only` list never calls a cloud provider;
+  a list that mixes local and cloud requires `allow_cloud = true`.
+- The fallback only triggers when a model **cannot answer**. A low-confidence answer is data, not a failure.
+- Results never store the context sent, only the item id.
+- Exit codes come from `internal/exitcode`, same table as ralph: `0 success`, `1 controlled`,
+  `2 usage`, `4 config`, `5 environment`, `7 inconsistent`, `8 internal`. No numeric literals in `cmd/`.
+- The plan is never committed: `plan/` is ignored. Whatever must last goes to `vault/conocimiento/`.
+- Objectives for the concilio live in `vault/planes/objetivos/`.
 
-## Comandos canónicos
+## Canonical commands
 
 - Build: `go build ./...`
-- Análisis: `go vet ./...`
-- Tests: `go test ./...`. **Ninguna llamada real a red en `go test`**: usa `decision.Fake` o `httptest`
-  con respuestas grabadas.
-- Validar configuración: `go run ./cmd/evaluator config`
-- Validar dataset: `go run ./cmd/evaluator dataset`
-- Prueba manual con modelos reales (opt-in, no forma parte de los gates): exporta
-  `TYPESAFE_API_KEY` y `GEMINI_API_KEY`, arranca Ollama con `nimble:9b-q4_K_M` y ejecuta
-  `go run ./cmd/evaluator run`.
+- Static analysis: `go vet ./...`
+- Tests: `go test ./...`. **No real network calls in `go test`**: use `decision.Fake` or `httptest`
+  with recorded responses.
+- Validate configuration: `go run ./cmd/evaluator config`
+- Validate dataset: `go run ./cmd/evaluator dataset`
+- Manual test with real models (opt-in, not part of the gates): export `TYPESAFE_API_KEY` and
+  `GEMINI_API_KEY`, start Ollama with `nimble:9b-q4_K_M` and run `go run ./cmd/evaluator run`.
 
-Cierre de cualquier tarea: `go build ./...`, `go vet ./...` y `go test ./...` en verde.
+To close any task: `go build ./...`, `go vet ./...` and `go test ./...` green.
 
-## Con ralph y concilio
+## With ralph and concilio
 
-- Las skills se consultan con `ralph-loop skills ralph [acción]` y `concilio skills concilio [acción]`.
-- Plan por defecto: `plan/plan.md`; tareas en `plan/plan/NN.md`. Fase 0 con `ralph-loop fase0`.
-- `vault/meta/areas.toml` mapea rutas del repo a áreas del vault.
+- Skills are read with `ralph-loop skills ralph [action]` and `concilio skills concilio [action]`.
+- Default plan: `plan/plan.md`; tasks in `plan/plan/NN.md`. Phase 0 with `ralph-loop fase0`.
+- `vault/meta/areas.toml` maps repository paths to vault areas.

@@ -5,8 +5,8 @@ import (
 	"sync"
 )
 
-// Fake es un proveedor en memoria para tests: devuelve en orden los errores
-// de Errs y, cuando se agotan, Resp.
+// Fake is an in-memory provider for tests: it returns the errors in Errs in
+// order and, once they run out, Resp.
 type Fake struct {
 	mu    sync.Mutex
 	Errs  []error
